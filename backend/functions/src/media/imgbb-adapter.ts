@@ -80,7 +80,7 @@ export class ImgbbMediaStorageAdapter implements MediaStoragePort {
           : inspected.mimeType === 'image/gif'
             ? 'gif'
             : 'png';
-    const blob = new Blob([input.bytes as unknown as BlobPart], { type: inspected.mimeType });
+    const blob = new Blob([input.bytes as any], { type: inspected.mimeType });
     form.set('image', blob, `${safeBaseName}.${ext}`);
 
     let response: Response;

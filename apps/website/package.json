@@ -6,6 +6,7 @@
   "description": "Public creative portfolio website (Next.js App Router, Tailwind CSS, Motion, Studio Design System).",
   "scripts": {
     "dev": "next dev",
+    "prebuild": "tsc -b ../../packages/shared-config ../../packages/shared-types ../../packages/design-tokens ../../packages/validation ../../packages/api-client",
     "build": "next build",
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit && tsc -p tsconfig.test.json --noEmit",
