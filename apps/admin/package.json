@@ -11,7 +11,9 @@
     "export:android": "expo export --platform android",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json --noEmit",
     "test": "vitest run",
-    "clean": "rm -rf .expo *.tsbuildinfo"
+    "clean": "rm -rf .expo *.tsbuildinfo",
+    "build:apk": "node ../../scripts/build-apk.mjs",
+    "build:apk:watch": "node ../../scripts/build-apk.mjs --watch"
   },
   "dependencies": {
     "@clerk/expo": "^4.14.5",

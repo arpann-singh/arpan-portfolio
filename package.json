@@ -16,7 +16,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "clean": "pnpm -r --if-present run clean",
-    "set:user": "node backend/functions/lib/scripts/set-admin-user.js"
+    "set:user": "node backend/functions/lib/scripts/set-admin-user.js",
+    "build:apk": "node scripts/build-apk.mjs",
+    "build:apk:watch": "node scripts/build-apk.mjs --watch"
   },
   "devDependencies": {
     "@types/node": "catalog:",

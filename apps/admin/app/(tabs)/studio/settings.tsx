@@ -269,6 +269,145 @@ export default function WebsiteSettingsEditorScreen(): React.JSX.Element {
             }))
           }
         />
+
+        <FormField
+          label="Secondary CTA Label (Optional)"
+          value={draft.hero.secondaryCta?.label ?? ''}
+          editable={isOwner}
+          placeholder="e.g. Start a Conversation"
+          onChangeText={(label) =>
+            updateField((d) => ({
+              ...d,
+              hero: {
+                ...d.hero,
+                secondaryCta: label.trim()
+                  ? { label: label.trim(), route: d.hero.secondaryCta?.route ?? '/about' }
+                  : null,
+              },
+            }))
+          }
+        />
+        {draft.hero.secondaryCta ? (
+          <SegmentPicker<SiteRoute>
+            label="Secondary CTA Route"
+            disabled={!isOwner}
+            options={SITE_ROUTES.map((r) => ({ value: r, label: r }))}
+            value={draft.hero.secondaryCta.route}
+            onChange={(route) =>
+              updateField((d) => ({
+                ...d,
+                hero: {
+                  ...d.hero,
+                  secondaryCta: d.hero.secondaryCta
+                    ? { ...d.hero.secondaryCta, route }
+                    : { label: 'Start a Conversation', route },
+                },
+              }))
+            }
+          />
+        ) : null}
+      </SurfaceCard>
+
+      {/* Polaroid & Studio Badge Elements */}
+      <SurfaceCard style={{ gap: space[3] }}>
+        <View style={{ gap: 2 }}>
+          <MonoLabel color={colors.accentSecondary}>POLAROID & CREATIVE BADGES</MonoLabel>
+          <SectionTitle>Hero Polaroid Card & Badges</SectionTitle>
+          <BodyText small muted>
+            Controls the interactive Polaroid card, archival stamp, film tag, and editorial status pills.
+          </BodyText>
+        </View>
+
+        <FormField
+          label="Polaroid Card Top Badge"
+          value={draft.hero.polaroidBadge ?? ''}
+          editable={isOwner}
+          placeholder="e.g. POLAROID"
+          onChangeText={(val) =>
+            updateField((d) => ({
+              ...d,
+              hero: { ...d.hero, polaroidBadge: val.trim() || null },
+            }))
+          }
+        />
+
+        <FormField
+          label="Archival Date Stamp"
+          value={draft.hero.dateStamp ?? ''}
+          editable={isOwner}
+          placeholder="e.g. ED. 2026"
+          onChangeText={(val) =>
+            updateField((d) => ({
+              ...d,
+              hero: { ...d.hero, dateStamp: val.trim() || null },
+            }))
+          }
+        />
+
+        <FormField
+          label="Film Aperture Label"
+          value={draft.hero.subcaption ?? ''}
+          editable={isOwner}
+          placeholder="e.g. SX-70 · 600 FILM"
+          onChangeText={(val) =>
+            updateField((d) => ({
+              ...d,
+              hero: { ...d.hero, subcaption: val.trim() || null },
+            }))
+          }
+        />
+
+        <FormField
+          label="Commission Availability Tag"
+          value={draft.hero.availabilityText ?? ''}
+          editable={isOwner}
+          placeholder="e.g. AVAILABLE FOR COMMISSIONS"
+          onChangeText={(val) =>
+            updateField((d) => ({
+              ...d,
+              hero: { ...d.hero, availabilityText: val.trim() || null },
+            }))
+          }
+        />
+
+        <FormField
+          label="Atelier Edition Badge"
+          value={draft.hero.atelierEdition ?? ''}
+          editable={isOwner}
+          placeholder="e.g. ATELIER ED. 2026"
+          onChangeText={(val) =>
+            updateField((d) => ({
+              ...d,
+              hero: { ...d.hero, atelierEdition: val.trim() || null },
+            }))
+          }
+        />
+
+        <FormField
+          label="Grid Design Style Badge"
+          value={draft.hero.gridBadge ?? ''}
+          editable={isOwner}
+          placeholder="e.g. 12-COL SWISS"
+          onChangeText={(val) =>
+            updateField((d) => ({
+              ...d,
+              hero: { ...d.hero, gridBadge: val.trim() || null },
+            }))
+          }
+        />
+
+        <FormField
+          label="Top Header Right Availability Badge"
+          value={draft.hero.headerAvailabilityBadge ?? ''}
+          editable={isOwner}
+          placeholder="e.g. Available"
+          onChangeText={(val) =>
+            updateField((d) => ({
+              ...d,
+              hero: { ...d.hero, headerAvailabilityBadge: val.trim() || null },
+            }))
+          }
+        />
       </SurfaceCard>
 
       {/* Animation & 3D Engine Controls */}

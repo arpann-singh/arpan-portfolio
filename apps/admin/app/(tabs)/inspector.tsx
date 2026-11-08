@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Platform,
   Pressable,
   ScrollView,
@@ -10,17 +11,30 @@ import {
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import {
+  Camera,
+  Check,
+  CheckCircle2,
+  Compass,
   Crosshair,
+  Filter,
+  Image as ImageIcon,
   Layers,
   Monitor,
+  Palette,
   RefreshCw,
   Save,
+  Search,
+  Sliders,
   Smartphone,
+  Sparkles,
   Tablet,
+  Type,
   Upload,
+  X,
 } from 'lucide-react-native';
 import { useCmsTheme } from '@/hooks/use-cms-theme';
 import { useSingletonDocumentEditor } from '@/hooks/use-document-editor';
+import { parseHexColor, THEME_PRESETS } from '@/services/contracts';
 import {
   BodyText,
   CmsButton,
@@ -33,183 +47,585 @@ import { ScreenScaffold } from '@/components/ui/FormControls';
 
 type DeviceMode = 'desktop' | 'tablet' | 'mobile';
 
+type TargetCategory =
+  | 'all'
+  | 'homepage'
+  | 'polaroid'
+  | 'about'
+  | 'sections'
+  | 'contact'
+  | 'theme';
+
+interface InspectTarget {
+  id: string;
+  category: TargetCategory;
+  categoryLabel: string;
+  title: string;
+  field: string;
+  type: 'text' | 'textarea' | 'image' | 'color' | 'radius' | 'switch';
+  singleton: 'website_settings' | 'profile' | 'design_tokens' | 'navigation';
+  description: string;
+  pageLocation: string;
+  targetTag: string;
+}
+
 interface SelectedElement {
   field: string;
-  type: 'text' | 'textarea' | 'image' | 'color' | 'radius';
+  type: 'text' | 'textarea' | 'image' | 'color' | 'radius' | 'switch';
   title: string;
   value: string;
   targetTag?: string | undefined;
+  pageLocation?: string | undefined;
+  description?: string | undefined;
 }
 
-const QUICK_INSPECT_TARGETS = [
+const CATEGORY_TABS: readonly { key: TargetCategory; label: string }[] = [
+  { key: 'all', label: 'All Elements' },
+  { key: 'homepage', label: 'Homepage (/)' },
+  { key: 'polaroid', label: 'Polaroid & Badges' },
+  { key: 'about', label: 'About Me (/about)' },
+  { key: 'sections', label: 'Sections Headings' },
+  { key: 'contact', label: 'Contact & Footer' },
+  { key: 'theme', label: 'Theme & Styling' },
+];
+
+const QUICK_INSPECT_TARGETS: readonly InspectTarget[] = [
+  // Homepage Hero & Identity
   {
+    id: 'hero-headline',
+    category: 'homepage',
+    categoryLabel: 'HERO',
     title: 'Hero Headline',
     field: 'settings.hero.headline',
-    type: 'text' as const,
-    singleton: 'website_settings' as const,
+    type: 'text',
+    singleton: 'website_settings',
     description: 'Main display headline at top of homepage',
+    pageLocation: 'PAGE: / (Hero)',
+    targetTag: 'H1',
   },
   {
+    id: 'hero-eyebrow',
+    category: 'homepage',
+    categoryLabel: 'HERO',
+    title: 'Hero Eyebrow Tag',
+    field: 'settings.hero.eyebrow',
+    type: 'text',
+    singleton: 'website_settings',
+    description: 'Small tag above the main display headline',
+    pageLocation: 'PAGE: / (Hero)',
+    targetTag: 'SPAN',
+  },
+  {
+    id: 'hero-emphasis',
+    category: 'homepage',
+    categoryLabel: 'HERO',
+    title: 'Serif Italic Emphasis',
+    field: 'settings.hero.emphasis',
+    type: 'text',
+    singleton: 'website_settings',
+    description: 'Editorial italic serif phrase inside headline',
+    pageLocation: 'PAGE: / (Hero)',
+    targetTag: 'EM',
+  },
+  {
+    id: 'hero-statement',
+    category: 'homepage',
+    categoryLabel: 'HERO',
     title: 'Hero Statement',
     field: 'settings.hero.statement',
-    type: 'textarea' as const,
-    singleton: 'website_settings' as const,
+    type: 'textarea',
+    singleton: 'website_settings',
     description: 'Introduction paragraph under hero headline',
+    pageLocation: 'PAGE: / (Hero)',
+    targetTag: 'P',
   },
   {
+    id: 'primary-cta',
+    category: 'homepage',
+    categoryLabel: 'HERO',
     title: 'Primary CTA Button',
     field: 'settings.hero.primaryCta.label',
-    type: 'text' as const,
-    singleton: 'website_settings' as const,
+    type: 'text',
+    singleton: 'website_settings',
     description: 'Action button label ("Let’s Talk")',
+    pageLocation: 'PAGE: / (Hero)',
+    targetTag: 'BUTTON',
   },
   {
+    id: 'secondary-cta',
+    category: 'homepage',
+    categoryLabel: 'HERO',
     title: 'Secondary CTA Button',
     field: 'settings.hero.secondaryCta.label',
-    type: 'text' as const,
-    singleton: 'website_settings' as const,
+    type: 'text',
+    singleton: 'website_settings',
     description: 'Secondary button ("Start a Conversation")',
+    pageLocation: 'PAGE: / (Hero)',
+    targetTag: 'BUTTON',
   },
   {
-    title: 'Polaroid Photo',
+    id: 'hero-artwork',
+    category: 'homepage',
+    categoryLabel: 'HERO',
+    title: 'Hero Artwork Fallback',
+    field: 'settings.hero.artwork',
+    type: 'image',
+    singleton: 'website_settings',
+    description: 'Artwork image used when 3D WebGL is inactive',
+    pageLocation: 'PAGE: / (Hero)',
+    targetTag: 'IMG',
+  },
+
+  // Polaroid & Badges
+  {
+    id: 'polaroid-photo',
+    category: 'polaroid',
+    categoryLabel: 'POLAROID',
+    title: 'Studio Portrait / Polaroid Photo',
     field: 'profile.portrait',
-    type: 'image' as const,
-    singleton: 'profile' as const,
-    description: 'High-res headshot / avatar photograph',
+    type: 'image',
+    singleton: 'profile',
+    description: 'High-res studio headshot / avatar photograph',
+    pageLocation: 'HERO & /about',
+    targetTag: 'IMG',
   },
   {
+    id: 'creator-name',
+    category: 'polaroid',
+    categoryLabel: 'POLAROID',
     title: 'Creator Signature / Name',
     field: 'profile.displayName',
-    type: 'text' as const,
-    singleton: 'profile' as const,
+    type: 'text',
+    singleton: 'profile',
     description: 'Chin signature & top navigation wordmark',
+    pageLocation: 'POLAROID & NAVBAR',
+    targetTag: 'SPAN',
   },
   {
+    id: 'date-stamp',
+    category: 'polaroid',
+    categoryLabel: 'POLAROID',
     title: 'Archival Date Stamp',
     field: 'settings.hero.dateStamp',
-    type: 'text' as const,
-    singleton: 'website_settings' as const,
+    type: 'text',
+    singleton: 'website_settings',
     description: 'Polaroid date stamp (e.g. "ED. 2026")',
+    pageLocation: 'HERO / POLAROID',
+    targetTag: 'SPAN',
   },
   {
+    id: 'film-tag',
+    category: 'polaroid',
+    categoryLabel: 'POLAROID',
     title: 'Film Aperture Label',
     field: 'settings.hero.subcaption',
-    type: 'text' as const,
-    singleton: 'website_settings' as const,
+    type: 'text',
+    singleton: 'website_settings',
     description: 'Polaroid film tag ("SX-70 · 600 FILM")',
+    pageLocation: 'HERO / POLAROID',
+    targetTag: 'SPAN',
   },
   {
+    id: 'polaroid-badge',
+    category: 'polaroid',
+    categoryLabel: 'POLAROID',
     title: 'Polaroid Header Badge',
     field: 'settings.hero.polaroidBadge',
-    type: 'text' as const,
-    singleton: 'website_settings' as const,
+    type: 'text',
+    singleton: 'website_settings',
     description: 'Card top badge ("POLAROID")',
+    pageLocation: 'HERO / POLAROID',
+    targetTag: 'SPAN',
   },
   {
+    id: 'availability-tag',
+    category: 'polaroid',
+    categoryLabel: 'POLAROID',
     title: 'Commission Availability Tag',
     field: 'settings.hero.availabilityText',
-    type: 'text' as const,
-    singleton: 'website_settings' as const,
+    type: 'text',
+    singleton: 'website_settings',
     description: 'Status badge ("AVAILABLE FOR COMMISSIONS")',
+    pageLocation: 'HERO / POLAROID',
+    targetTag: 'SPAN',
   },
   {
+    id: 'atelier-edition',
+    category: 'polaroid',
+    categoryLabel: 'POLAROID',
     title: 'Atelier Edition Badge',
     field: 'settings.hero.atelierEdition',
-    type: 'text' as const,
-    singleton: 'website_settings' as const,
+    type: 'text',
+    singleton: 'website_settings',
     description: 'Editorial pill ("ATELIER ED. 2026")',
+    pageLocation: 'HERO / POLAROID',
+    targetTag: 'SPAN',
   },
   {
+    id: 'grid-badge',
+    category: 'polaroid',
+    categoryLabel: 'POLAROID',
     title: 'Grid Design Style Badge',
     field: 'settings.hero.gridBadge',
-    type: 'text' as const,
-    singleton: 'website_settings' as const,
+    type: 'text',
+    singleton: 'website_settings',
     description: 'Style pill ("12-COL SWISS")',
+    pageLocation: 'HERO / POLAROID',
+    targetTag: 'SPAN',
   },
   {
+    id: 'header-availability',
+    category: 'polaroid',
+    categoryLabel: 'NAVBAR',
     title: 'Header Availability Badge',
     field: 'settings.hero.headerAvailabilityBadge',
-    type: 'text' as const,
-    singleton: 'website_settings' as const,
+    type: 'text',
+    singleton: 'website_settings',
     description: 'Top header right badge ("Available")',
+    pageLocation: 'TOP HEADER',
+    targetTag: 'SPAN',
   },
+
+  // About Me Page (/about)
   {
+    id: 'profile-role',
+    category: 'about',
+    categoryLabel: 'ABOUT',
     title: 'Role & Studio Title',
     field: 'profile.roleTitle',
-    type: 'text' as const,
-    singleton: 'profile' as const,
+    type: 'text',
+    singleton: 'profile',
     description: 'Professional subtitle on homepage & about',
+    pageLocation: 'PAGE: /about & /',
+    targetTag: 'H3',
   },
   {
-    title: 'Short Bio',
+    id: 'profile-shortbio',
+    category: 'about',
+    categoryLabel: 'ABOUT',
+    title: 'Short Biography',
     field: 'profile.shortBio',
-    type: 'textarea' as const,
-    singleton: 'profile' as const,
+    type: 'textarea',
+    singleton: 'profile',
     description: 'Short profile statement across website',
+    pageLocation: 'PAGE: /about & /',
+    targetTag: 'P',
   },
   {
+    id: 'profile-intro',
+    category: 'about',
+    categoryLabel: 'ABOUT',
+    title: 'Full Narrative Introduction',
+    field: 'profile.introduction',
+    type: 'textarea',
+    singleton: 'profile',
+    description: 'In-depth creative identity narrative',
+    pageLocation: 'PAGE: /about',
+    targetTag: 'ARTICLE',
+  },
+  {
+    id: 'profile-philosophy',
+    category: 'about',
+    categoryLabel: 'ABOUT',
+    title: 'Design Philosophy Quote',
+    field: 'profile.philosophy',
+    type: 'textarea',
+    singleton: 'profile',
+    description: 'Personal design philosophy quote',
+    pageLocation: 'PAGE: /about',
+    targetTag: 'BLOCKQUOTE',
+  },
+  {
+    id: 'profile-email',
+    category: 'about',
+    categoryLabel: 'ABOUT',
     title: 'Studio Public Email',
     field: 'profile.publicEmail',
-    type: 'text' as const,
-    singleton: 'profile' as const,
+    type: 'text',
+    singleton: 'profile',
     description: 'Direct contact email in footer & header',
+    pageLocation: 'GLOBAL FOOTER & /contact',
+    targetTag: 'A',
   },
   {
+    id: 'profile-location',
+    category: 'about',
+    categoryLabel: 'ABOUT',
     title: 'Location & Region',
     field: 'profile.location',
-    type: 'text' as const,
-    singleton: 'profile' as const,
+    type: 'text',
+    singleton: 'profile',
     description: 'Studio base (e.g. "NEW DELHI · GLOBAL")',
+    pageLocation: 'PAGE: /about & /contact',
+    targetTag: 'SPAN',
   },
   {
+    id: 'profile-resume',
+    category: 'about',
+    categoryLabel: 'ABOUT',
+    title: 'Resume / CV Download URL',
+    field: 'profile.resumeUrl',
+    type: 'text',
+    singleton: 'profile',
+    description: 'Direct download link for CV / Resume PDF',
+    pageLocation: 'PAGE: /about & /cv',
+    targetTag: 'A',
+  },
+
+  // Homepage Section Headings
+  {
+    id: 'sec-disciplines-title',
+    category: 'sections',
+    categoryLabel: 'SECTIONS',
+    title: 'Disciplines Section Title',
+    field: 'settings.homeSections.disciplines.title',
+    type: 'text',
+    singleton: 'website_settings',
+    description: 'Title for creative disciplines section',
+    pageLocation: 'PAGE: / (Disciplines)',
+    targetTag: 'H2',
+  },
+  {
+    id: 'sec-disciplines-eyebrow',
+    category: 'sections',
+    categoryLabel: 'SECTIONS',
+    title: 'Disciplines Section Eyebrow',
+    field: 'settings.homeSections.disciplines.eyebrow',
+    type: 'text',
+    singleton: 'website_settings',
+    description: 'Eyebrow tag for creative disciplines',
+    pageLocation: 'PAGE: / (Disciplines)',
+    targetTag: 'SPAN',
+  },
+  {
+    id: 'sec-works-title',
+    category: 'sections',
+    categoryLabel: 'SECTIONS',
+    title: 'Selected Works Section Title',
+    field: 'settings.homeSections.selected-works.title',
+    type: 'text',
+    singleton: 'website_settings',
+    description: 'Title for selected works section',
+    pageLocation: 'PAGE: / (Works)',
+    targetTag: 'H2',
+  },
+  {
+    id: 'sec-works-eyebrow',
+    category: 'sections',
+    categoryLabel: 'SECTIONS',
+    title: 'Selected Works Section Eyebrow',
+    field: 'settings.homeSections.selected-works.eyebrow',
+    type: 'text',
+    singleton: 'website_settings',
+    description: 'Eyebrow tag for selected works section',
+    pageLocation: 'PAGE: / (Works)',
+    targetTag: 'SPAN',
+  },
+  {
+    id: 'sec-graphic-title',
+    category: 'sections',
+    categoryLabel: 'SECTIONS',
+    title: 'Graphic Design Section Title',
+    field: 'settings.homeSections.graphic-design.title',
+    type: 'text',
+    singleton: 'website_settings',
+    description: 'Title for graphic design showcase',
+    pageLocation: 'PAGE: / (Graphic Design)',
+    targetTag: 'H2',
+  },
+  {
+    id: 'sec-photography-title',
+    category: 'sections',
+    categoryLabel: 'SECTIONS',
+    title: 'Photography Section Title',
+    field: 'settings.homeSections.photography.title',
+    type: 'text',
+    singleton: 'website_settings',
+    description: 'Title for photography showcase',
+    pageLocation: 'PAGE: / (Photography)',
+    targetTag: 'H2',
+  },
+  {
+    id: 'sec-skills-title',
+    category: 'sections',
+    categoryLabel: 'SECTIONS',
+    title: 'Capabilities & Tools Title',
+    field: 'settings.homeSections.skills.title',
+    type: 'text',
+    singleton: 'website_settings',
+    description: 'Title for skills and instruments section',
+    pageLocation: 'PAGE: / (Skills)',
+    targetTag: 'H2',
+  },
+  {
+    id: 'sec-contact-title',
+    category: 'sections',
+    categoryLabel: 'SECTIONS',
+    title: 'Collaborate Section Title',
+    field: 'settings.homeSections.contact-cta.title',
+    type: 'text',
+    singleton: 'website_settings',
+    description: 'Title for collaboration initiation callout',
+    pageLocation: 'PAGE: / (Contact CTA)',
+    targetTag: 'H2',
+  },
+
+  // Contact & Footer
+  {
+    id: 'contact-headline',
+    category: 'contact',
+    categoryLabel: 'CONTACT',
+    title: 'Contact Form Headline',
+    field: 'settings.contact.headline',
+    type: 'text',
+    singleton: 'website_settings',
+    description: 'Main invitation headline on contact page',
+    pageLocation: 'PAGE: /contact',
+    targetTag: 'H1',
+  },
+  {
+    id: 'contact-cta',
+    category: 'contact',
+    categoryLabel: 'CONTACT',
+    title: 'Collaboration Invitation Note',
+    field: 'settings.contact.collaborationCta',
+    type: 'textarea',
+    singleton: 'website_settings',
+    description: 'Services and partnership statement on contact page',
+    pageLocation: 'PAGE: /contact',
+    targetTag: 'P',
+  },
+  {
+    id: 'contact-response',
+    category: 'contact',
+    categoryLabel: 'CONTACT',
+    title: 'Response Time Guarantee',
+    field: 'settings.contact.responseTimeNote',
+    type: 'text',
+    singleton: 'website_settings',
+    description: 'Expected response time note for inquiries',
+    pageLocation: 'PAGE: /contact',
+    targetTag: 'SPAN',
+  },
+  {
+    id: 'footer-statement',
+    category: 'contact',
+    categoryLabel: 'FOOTER',
     title: 'Footer Philosophy Statement',
     field: 'settings.footer.statement',
-    type: 'textarea' as const,
-    singleton: 'website_settings' as const,
+    type: 'textarea',
+    singleton: 'website_settings',
     description: 'Footer studio signature statement',
+    pageLocation: 'GLOBAL FOOTER',
+    targetTag: 'P',
   },
   {
+    id: 'footer-copyright',
+    category: 'contact',
+    categoryLabel: 'FOOTER',
     title: 'Copyright Owner Name',
     field: 'settings.footer.copyrightName',
-    type: 'text' as const,
-    singleton: 'website_settings' as const,
+    type: 'text',
+    singleton: 'website_settings',
     description: 'Copyright signature in footer',
+    pageLocation: 'GLOBAL FOOTER',
+    targetTag: 'SPAN',
   },
   {
+    id: 'footer-colophon',
+    category: 'contact',
+    categoryLabel: 'FOOTER',
     title: 'Colophon / Studio Note',
     field: 'settings.footer.colophon',
-    type: 'text' as const,
-    singleton: 'website_settings' as const,
-    description: 'Colophon note in bottom footer bar',
+    type: 'text',
+    singleton: 'website_settings',
+    description: 'Typeset colophon note in bottom footer bar',
+    pageLocation: 'GLOBAL FOOTER',
+    targetTag: 'SPAN',
   },
+
+  // Theme & Styling
   {
+    id: 'theme-accent',
+    category: 'theme',
+    categoryLabel: 'THEME',
     title: 'Theme Accent Color',
     field: 'designTokens.colors.dark.accent',
-    type: 'color' as const,
-    singleton: 'design_tokens' as const,
+    type: 'color',
+    singleton: 'design_tokens',
     description: 'Gradients, focus rings & interactive highlights',
+    pageLocation: 'GLOBAL STYLING',
+    targetTag: 'TOKEN',
   },
   {
-    title: 'Canvas Background',
+    id: 'theme-canvas',
+    category: 'theme',
+    categoryLabel: 'THEME',
+    title: 'Canvas Background Color',
     field: 'designTokens.colors.dark.background',
-    type: 'color' as const,
-    singleton: 'design_tokens' as const,
+    type: 'color',
+    singleton: 'design_tokens',
     description: 'Dark mode main page background',
+    pageLocation: 'GLOBAL STYLING',
+    targetTag: 'TOKEN',
   },
   {
+    id: 'theme-surface',
+    category: 'theme',
+    categoryLabel: 'THEME',
+    title: 'Surface Card Color',
+    field: 'designTokens.colors.dark.surface',
+    type: 'color',
+    singleton: 'design_tokens',
+    description: 'Card and panel elevated background color',
+    pageLocation: 'GLOBAL STYLING',
+    targetTag: 'TOKEN',
+  },
+  {
+    id: 'theme-radius',
+    category: 'theme',
+    categoryLabel: 'THEME',
     title: 'Corner Shapes & Radius',
     field: 'designTokens.radius',
-    type: 'radius' as const,
-    singleton: 'design_tokens' as const,
+    type: 'radius',
+    singleton: 'design_tokens',
     description: 'Sharp (0px), Soft (16px), or Rounded pills',
+    pageLocation: 'GLOBAL STYLING',
+    targetTag: 'TOKEN',
   },
-] as const;
+  {
+    id: 'motion-3d',
+    category: 'theme',
+    categoryLabel: 'MOTION',
+    title: '3D Kinetic Hero Sculpture',
+    field: 'settings.animation.threeDHero',
+    type: 'switch',
+    singleton: 'website_settings',
+    description: 'Enable real-time WebGL interactive sculpture',
+    pageLocation: 'PAGE: / (Hero)',
+    targetTag: 'CANVAS',
+  },
+  {
+    id: 'motion-cursor',
+    category: 'theme',
+    categoryLabel: 'MOTION',
+    title: 'Custom Desktop Cursor',
+    field: 'settings.animation.customCursor',
+    type: 'switch',
+    singleton: 'website_settings',
+    description: 'Interactive magnetic cursor with trailing physics',
+    pageLocation: 'GLOBAL CHROME',
+    targetTag: 'DIV',
+  },
+];
 
 export default function VisualStudioInspectorScreen(): React.JSX.Element {
-  const { colors, chrome, radius, space, typeScale } = useCmsTheme();
+  const { colors, chrome, radius, space } = useCmsTheme();
 
   const [device, setDevice] = useState<DeviceMode>('desktop');
   const [inspectActive, setInspectActive] = useState(true);
+  const [activeCategory, setActiveCategory] = useState<TargetCategory>('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [selectedEl, setSelectedEl] = useState<SelectedElement | null>(null);
   const [editValue, setEditValue] = useState('');
   const [saveStatus, setSaveStatus] = useState<string | null>(null);
@@ -226,8 +642,23 @@ export default function VisualStudioInspectorScreen(): React.JSX.Element {
   const settingsEditor = useSingletonDocumentEditor('website_settings');
   const profileEditor = useSingletonDocumentEditor('profile');
   const tokensEditor = useSingletonDocumentEditor('design_tokens');
+  const navigationEditor = useSingletonDocumentEditor('navigation');
 
-  // PostMessage listener for iframe communication
+  // Filtered target list
+  const filteredTargets = useMemo(() => {
+    return QUICK_INSPECT_TARGETS.filter((target) => {
+      const matchesCategory =
+        activeCategory === 'all' || target.category === activeCategory;
+      const matchesSearch =
+        searchQuery.trim().length === 0 ||
+        target.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        target.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        target.pageLocation.toLowerCase().includes(searchQuery.toLowerCase());
+      return matchesCategory && matchesSearch;
+    });
+  }, [activeCategory, searchQuery]);
+
+  // PostMessage listener for web iframe communication
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof globalThis === 'undefined') {
       return;
@@ -303,55 +734,92 @@ export default function VisualStudioInspectorScreen(): React.JSX.Element {
     }
   };
 
-  // Pick quick target from list
-  const handleSelectQuickTarget = (target: (typeof QUICK_INSPECT_TARGETS)[number]) => {
-    let currentVal = '';
-    const clean = target.field.replace(/^settings\./, '');
+  // Helper to extract active draft value for any target
+  const getDraftValueForTarget = (target: InspectTarget): string => {
+    const field = target.field;
+    const clean = field.replace(/^settings\./, '');
 
     if (target.singleton === 'website_settings') {
       const draft = settingsEditor.draft;
-      if (clean === 'hero.headline') currentVal = draft.hero.headline;
-      else if (clean === 'hero.statement') currentVal = draft.hero.statement;
-      else if (clean === 'hero.primaryCta.label') currentVal = draft.hero.primaryCta.label;
-      else if (clean === 'hero.secondaryCta.label') currentVal = draft.hero.secondaryCta?.label ?? '';
-      else if (clean === 'footer.statement') currentVal = draft.footer.statement;
-      else if (clean === 'footer.copyrightName') currentVal = draft.footer.copyrightName;
-      else if (clean === 'footer.colophon') currentVal = draft.footer.colophon ?? '';
-      else if (clean === 'hero.dateStamp') currentVal = 'ED. 2026';
-      else if (clean === 'hero.subcaption') currentVal = 'SX-70 · 600 FILM';
-      else if (clean === 'hero.polaroidBadge') currentVal = 'POLAROID';
-      else if (clean === 'hero.availabilityText') currentVal = 'AVAILABLE FOR COMMISSIONS';
-      else if (clean === 'hero.atelierEdition') currentVal = 'ATELIER ED. 2026';
-      else if (clean === 'hero.gridBadge') currentVal = '12-COL SWISS';
-      else if (clean === 'hero.headerAvailabilityBadge') currentVal = 'Available';
+      if (clean === 'hero.headline') return draft.hero.headline;
+      if (clean === 'hero.eyebrow') return draft.hero.eyebrow;
+      if (clean === 'hero.emphasis') return draft.hero.emphasis ?? '';
+      if (clean === 'hero.statement') return draft.hero.statement;
+      if (clean === 'hero.primaryCta.label') return draft.hero.primaryCta.label;
+      if (clean === 'hero.secondaryCta.label') return draft.hero.secondaryCta?.label ?? '';
+      if (clean === 'hero.artwork') return draft.hero.artwork?.url ?? '';
+      if (clean === 'hero.dateStamp') return draft.hero.dateStamp ?? 'ED. 2026';
+      if (clean === 'hero.subcaption') return draft.hero.subcaption ?? 'SX-70 · 600 FILM';
+      if (clean === 'hero.polaroidBadge') return draft.hero.polaroidBadge ?? 'POLAROID';
+      if (clean === 'hero.availabilityText') return draft.hero.availabilityText ?? 'AVAILABLE FOR COMMISSIONS';
+      if (clean === 'hero.atelierEdition') return draft.hero.atelierEdition ?? 'ATELIER ED. 2026';
+      if (clean === 'hero.gridBadge') return draft.hero.gridBadge ?? '12-COL SWISS';
+      if (clean === 'hero.headerAvailabilityBadge') return draft.hero.headerAvailabilityBadge ?? 'Available';
+
+      if (clean.startsWith('homeSections.')) {
+        const parts = clean.split('.');
+        const secId = parts[1];
+        const prop = parts[2];
+        const sec = draft.homeSections.find((s) => s.id === secId);
+        if (sec) {
+          if (prop === 'title') return sec.title ?? '';
+          if (prop === 'eyebrow') return sec.eyebrow ?? '';
+          if (prop === 'description') return sec.description ?? '';
+        }
+      }
+
+      if (clean === 'contact.headline') return draft.contact.headline;
+      if (clean === 'contact.collaborationCta') return draft.contact.collaborationCta;
+      if (clean === 'contact.responseTimeNote') return draft.contact.responseTimeNote ?? '';
+      if (clean === 'footer.statement') return draft.footer.statement;
+      if (clean === 'footer.copyrightName') return draft.footer.copyrightName;
+      if (clean === 'footer.colophon') return draft.footer.colophon ?? '';
+      if (clean === 'animation.threeDHero') return String(draft.animation.threeDHero);
+      if (clean === 'animation.customCursor') return String(draft.animation.customCursor);
     } else if (target.singleton === 'profile') {
       const draft = profileEditor.draft;
-      if (target.field === 'profile.displayName') currentVal = draft.displayName;
-      else if (target.field === 'profile.roleTitle') currentVal = draft.roleTitle;
-      else if (target.field === 'profile.shortBio') currentVal = draft.shortBio;
-      else if (target.field === 'profile.location') currentVal = draft.location ?? '';
-      else if (target.field === 'profile.publicEmail') currentVal = draft.publicEmail ?? '';
-      else if (target.field === 'profile.portrait') currentVal = draft.portrait?.url ?? '';
+      if (field === 'profile.displayName') return draft.displayName;
+      if (field === 'profile.roleTitle') return draft.roleTitle;
+      if (field === 'profile.shortBio') return draft.shortBio;
+      if (field === 'profile.introduction') return draft.introduction;
+      if (field === 'profile.philosophy') return draft.philosophy ?? '';
+      if (field === 'profile.location') return draft.location ?? '';
+      if (field === 'profile.publicEmail') return draft.publicEmail ?? '';
+      if (field === 'profile.portrait') return draft.portrait?.url ?? '';
+      if (field === 'profile.resumeUrl') return draft.resumeUrl ?? '';
     } else if (target.singleton === 'design_tokens') {
       const draft = tokensEditor.draft;
-      if (target.field === 'designTokens.colors.dark.accent') currentVal = draft.colors.dark.accent;
-      else if (target.field === 'designTokens.colors.dark.background') currentVal = draft.colors.dark.background;
-      else if (target.field === 'designTokens.radius') currentVal = draft.radius;
+      if (field === 'designTokens.colors.dark.accent') return draft.colors.dark.accent;
+      if (field === 'designTokens.colors.dark.background') return draft.colors.dark.background;
+      if (field === 'designTokens.colors.dark.surface') return draft.colors.dark.surface;
+      if (field === 'designTokens.radius') return draft.radius;
+    } else if (target.singleton === 'navigation') {
+      const draft = navigationEditor.draft;
+      if (field === 'navigation.cta.label') return draft.cta?.label ?? '';
     }
+
+    return '';
+  };
+
+  // Pick target from list
+  const handleSelectQuickTarget = (target: InspectTarget) => {
+    const currentVal = getDraftValueForTarget(target);
 
     const selected: SelectedElement = {
       field: target.field,
       type: target.type,
       title: target.title,
       value: currentVal,
-      targetTag: target.type === 'image' ? 'IMG' : 'ELEMENT',
+      targetTag: target.targetTag,
+      pageLocation: target.pageLocation,
+      description: target.description,
     };
     setSelectedEl(selected);
     setEditValue(currentVal);
     setSaveStatus(null);
   };
 
-  // Upload image via ImgBB
+  // Upload image via ImgBB or device library
   const handleUploadImage = async () => {
     try {
       setIsUploading(true);
@@ -362,34 +830,45 @@ export default function VisualStudioInspectorScreen(): React.JSX.Element {
         base64: true,
       });
 
-      if (pickerResult.canceled || !pickerResult.assets[0]?.base64) {
+      if (pickerResult.canceled || !pickerResult.assets[0]) {
         setIsUploading(false);
         return;
       }
 
       const asset = pickerResult.assets[0];
-      const base64Data = asset.base64;
 
-      // Upload through website visual-edit API or backend adapter
-      const res = await fetch(`${websiteUrl}/api/visual-edit/upload`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          base64: base64Data,
-          name: asset.fileName ?? 'visual-upload.jpg',
-        }),
-      });
+      // Try website upload API endpoint first if base64 is present
+      if (asset.base64) {
+        try {
+          const res = await fetch(`${websiteUrl}/api/visual-edit/upload`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              base64: asset.base64,
+              name: asset.fileName ?? 'visual-upload.jpg',
+            }),
+          });
 
-      if (!res.ok) {
-        throw new Error('Image upload failed');
+          if (res.ok) {
+            const data = await res.json();
+            if (data.url) {
+              setEditValue(data.url);
+              if (selectedEl) {
+                sendUpdateToIframe(selectedEl.field, data.url);
+              }
+              setIsUploading(false);
+              return;
+            }
+          }
+        } catch {
+          // fallback to asset uri
+        }
       }
 
-      const data = await res.json();
-      if (data.url) {
-        setEditValue(data.url);
-        if (selectedEl) {
-          sendUpdateToIframe(selectedEl.field, data.url);
-        }
+      // Fallback to local asset URI
+      setEditValue(asset.uri);
+      if (selectedEl) {
+        sendUpdateToIframe(selectedEl.field, asset.uri);
       }
     } catch (err: any) {
       setSaveStatus(`Upload Error: ${err.message ?? 'Unknown'}`);
@@ -398,7 +877,7 @@ export default function VisualStudioInspectorScreen(): React.JSX.Element {
     }
   };
 
-  // Save to Firestore and publish to live site
+  // Save to Firestore and publish to live website
   const handleSaveAndPublish = async () => {
     if (!selectedEl) return;
     try {
@@ -414,6 +893,8 @@ export default function VisualStudioInspectorScreen(): React.JSX.Element {
           if (cleanField.startsWith('hero.')) {
             const nextHero = { ...next.hero };
             if (cleanField === 'hero.headline') nextHero.headline = editValue;
+            if (cleanField === 'hero.eyebrow') nextHero.eyebrow = editValue;
+            if (cleanField === 'hero.emphasis') nextHero.emphasis = editValue.trim() || null;
             if (cleanField === 'hero.statement') nextHero.statement = editValue;
             if (cleanField === 'hero.primaryCta.label') {
               nextHero.primaryCta = { ...nextHero.primaryCta, label: editValue };
@@ -423,13 +904,57 @@ export default function VisualStudioInspectorScreen(): React.JSX.Element {
                 ? { ...nextHero.secondaryCta, label: editValue }
                 : { label: editValue, route: '/about' };
             }
+            if (cleanField === 'hero.artwork') {
+              nextHero.artwork = editValue.trim()
+                ? {
+                    mediaId: 'med_hero_artwork',
+                    url: editValue.trim(),
+                    thumbUrl: editValue.trim(),
+                    width: 1600,
+                    height: 1200,
+                    alt: 'Hero Artwork',
+                    blurDataUrl: null,
+                  }
+                : null;
+            }
+            if (cleanField === 'hero.dateStamp') nextHero.dateStamp = editValue;
+            if (cleanField === 'hero.subcaption') nextHero.subcaption = editValue;
+            if (cleanField === 'hero.polaroidBadge') nextHero.polaroidBadge = editValue;
+            if (cleanField === 'hero.availabilityText') nextHero.availabilityText = editValue;
+            if (cleanField === 'hero.atelierEdition') nextHero.atelierEdition = editValue;
+            if (cleanField === 'hero.gridBadge') nextHero.gridBadge = editValue;
+            if (cleanField === 'hero.headerAvailabilityBadge') nextHero.headerAvailabilityBadge = editValue;
             return { ...next, hero: nextHero };
+          } else if (cleanField.startsWith('homeSections.')) {
+            const parts = cleanField.split('.');
+            const secId = parts[1];
+            const prop = parts[2];
+            const nextHomeSections = next.homeSections.map((s) => {
+              if (s.id === secId) {
+                if (prop === 'title') return { ...s, title: editValue.trim() || null };
+                if (prop === 'eyebrow') return { ...s, eyebrow: editValue.trim() || null };
+                if (prop === 'description') return { ...s, description: editValue.trim() || null };
+              }
+              return s;
+            });
+            return { ...next, homeSections: nextHomeSections };
           } else if (cleanField.startsWith('footer.')) {
             const nextFooter = { ...next.footer };
             if (cleanField === 'footer.statement') nextFooter.statement = editValue;
             if (cleanField === 'footer.copyrightName') nextFooter.copyrightName = editValue;
-            if (cleanField === 'footer.colophon') nextFooter.colophon = editValue;
+            if (cleanField === 'footer.colophon') nextFooter.colophon = editValue.trim() || null;
             return { ...next, footer: nextFooter };
+          } else if (cleanField.startsWith('contact.')) {
+            const nextContact = { ...next.contact };
+            if (cleanField === 'contact.headline') nextContact.headline = editValue;
+            if (cleanField === 'contact.collaborationCta') nextContact.collaborationCta = editValue;
+            if (cleanField === 'contact.responseTimeNote') nextContact.responseTimeNote = editValue.trim() || null;
+            return { ...next, contact: nextContact };
+          } else if (cleanField.startsWith('animation.')) {
+            const nextAnim = { ...next.animation };
+            if (cleanField === 'animation.threeDHero') nextAnim.threeDHero = editValue === 'true';
+            if (cleanField === 'animation.customCursor') nextAnim.customCursor = editValue === 'true';
+            return { ...next, animation: nextAnim };
           }
           return next;
         });
@@ -440,59 +965,61 @@ export default function VisualStudioInspectorScreen(): React.JSX.Element {
           if (field === 'profile.displayName') nextProfile.displayName = editValue;
           if (field === 'profile.roleTitle') nextProfile.roleTitle = editValue;
           if (field === 'profile.shortBio') nextProfile.shortBio = editValue;
-          if (field === 'profile.location') nextProfile.location = editValue;
-          if (field === 'profile.publicEmail') nextProfile.publicEmail = editValue;
+          if (field === 'profile.introduction') nextProfile.introduction = editValue;
+          if (field === 'profile.philosophy') nextProfile.philosophy = editValue.trim() || null;
+          if (field === 'profile.location') nextProfile.location = editValue.trim() || null;
+          if (field === 'profile.publicEmail') nextProfile.publicEmail = editValue.trim() || null;
+          if (field === 'profile.resumeUrl') nextProfile.resumeUrl = editValue.trim() || null;
           if (field === 'profile.portrait') {
-            nextProfile.portrait = {
-              mediaId: prev.portrait?.mediaId ?? 'med_portrait',
-              url: editValue,
-              thumbUrl: editValue,
-              width: prev.portrait?.width ?? 1200,
-              height: prev.portrait?.height ?? 1600,
-              alt: `${nextProfile.displayName} Portrait`,
-              blurDataUrl: null,
-            };
+            nextProfile.portrait = editValue.trim()
+              ? {
+                  mediaId: prev.portrait?.mediaId ?? 'med_portrait',
+                  url: editValue.trim(),
+                  thumbUrl: editValue.trim(),
+                  width: prev.portrait?.width ?? 1200,
+                  height: prev.portrait?.height ?? 1600,
+                  alt: `${nextProfile.displayName} Portrait`,
+                  blurDataUrl: null,
+                }
+              : null;
           }
           return nextProfile;
         });
         await profileEditor.publish(`Visual Studio: Updated ${selectedEl.title}`);
-      } else if (field.startsWith('designTokens.')) {
+      } else if (field.startsWith('designTokens.') || field.startsWith('design_tokens.')) {
         tokensEditor.updateField((prev) => {
           const nextTokens = { ...prev };
+          const trimmed = editValue.trim();
+          const hexVal = (trimmed.startsWith('#') ? trimmed : '#' + trimmed) as any;
           if (field === 'designTokens.colors.dark.accent') {
-            nextTokens.colors = {
-              ...nextTokens.colors,
-              dark: { ...nextTokens.colors.dark, accent: editValue },
-            };
-          } else if (field === 'designTokens.colors.dark.background') {
-            nextTokens.colors = {
-              ...nextTokens.colors,
-              dark: { ...nextTokens.colors.dark, background: editValue },
-            };
-          } else if (field === 'designTokens.radius') {
+            nextTokens.colors.dark.accent = hexVal;
+          }
+          if (field === 'designTokens.colors.dark.background') {
+            nextTokens.colors.dark.background = hexVal;
+          }
+          if (field === 'designTokens.colors.dark.surface') {
+            nextTokens.colors.dark.surface = hexVal;
+          }
+          if (field === 'designTokens.radius') {
             nextTokens.radius = editValue as any;
           }
           return nextTokens;
         });
         await tokensEditor.publish(`Visual Studio: Updated ${selectedEl.title}`);
-      }
-
-      // Revalidate website Next.js cache and ensure publish
-      try {
-        await fetch(`${websiteUrl}/api/visual-edit/save`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            updates: { [field]: editValue },
-            action: 'publish',
-          }),
+      } else if (field.startsWith('navigation.')) {
+        navigationEditor.updateField((prev) => {
+          const nextNav = { ...prev };
+          if (field === 'navigation.cta.label') {
+            nextNav.cta = nextNav.cta
+              ? { ...nextNav.cta, label: editValue }
+              : { label: editValue, route: '/contact' };
+          }
+          return nextNav;
         });
-      } catch {
-        // local network revalidation attempt
+        await navigationEditor.publish(`Visual Studio: Updated ${selectedEl.title}`);
       }
 
-      setSaveStatus('✓ Saved & Published to Firestore');
-      setTimeout(() => setSaveStatus(null), 4000);
+      setSaveStatus(`✅ Successfully saved and published "${selectedEl.title}" to Firestore!`);
     } catch (err: any) {
       setSaveStatus(`Save Error: ${err.message ?? 'Unknown'}`);
     } finally {
@@ -500,17 +1027,300 @@ export default function VisualStudioInspectorScreen(): React.JSX.Element {
     }
   };
 
-  // Viewport width for device switcher
+  // Viewport width for web device switcher
   const getViewportWidth = () => {
     if (device === 'mobile') return 390;
     if (device === 'tablet') return 768;
     return '100%' as const;
   };
 
+  // Render the Element Editor panel (used on both mobile and web)
+  const renderEditorPanel = () => {
+    if (!selectedEl) return null;
+
+    return (
+      <SurfaceCard elevated style={{ gap: space[3], borderColor: colors.accent, borderWidth: 1 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+            <Sparkles size={16} color={colors.accent} />
+            <MonoLabel color={colors.accent}>EDITING ELEMENT</MonoLabel>
+          </View>
+          {selectedEl.targetTag ? (
+            <MonoLabel color={colors.textSecondary}>[{selectedEl.targetTag}]</MonoLabel>
+          ) : null}
+        </View>
+
+        <View style={{ gap: 2 }}>
+          <SectionTitle>{selectedEl.title}</SectionTitle>
+          <MonoLabel color={colors.accentSecondary} style={{ fontSize: 11 }}>
+            {selectedEl.pageLocation ?? selectedEl.field}
+          </MonoLabel>
+          {selectedEl.description ? (
+            <BodyText small muted>
+              {selectedEl.description}
+            </BodyText>
+          ) : null}
+        </View>
+
+        {/* Text Input Control */}
+        {selectedEl.type === 'text' ? (
+          <View style={{ gap: space[2] }}>
+            <MonoLabel>VALUE (LIVE SYNC)</MonoLabel>
+            <TextInput
+              value={editValue}
+              onChangeText={handleValueChange}
+              placeholder="Enter text value…"
+              placeholderTextColor={colors.textSecondary}
+              style={{
+                height: 46,
+                paddingHorizontal: space[3],
+                borderRadius: radius.md,
+                borderWidth: 1,
+                borderColor: colors.border,
+                backgroundColor: colors.surfaceElevated,
+                color: colors.textPrimary,
+                fontSize: 14,
+              }}
+            />
+          </View>
+        ) : null}
+
+        {/* Textarea Input Control */}
+        {selectedEl.type === 'textarea' ? (
+          <View style={{ gap: space[2] }}>
+            <MonoLabel>TEXT CONTENT</MonoLabel>
+            <TextInput
+              value={editValue}
+              onChangeText={handleValueChange}
+              multiline
+              numberOfLines={4}
+              placeholder="Enter description or narrative…"
+              placeholderTextColor={colors.textSecondary}
+              style={{
+                minHeight: 100,
+                padding: space[3],
+                borderRadius: radius.md,
+                borderWidth: 1,
+                borderColor: colors.border,
+                backgroundColor: colors.surfaceElevated,
+                color: colors.textPrimary,
+                fontSize: 14,
+                textAlignVertical: 'top',
+              }}
+            />
+          </View>
+        ) : null}
+
+        {/* Color Input Control */}
+        {selectedEl.type === 'color' ? (
+          <View style={{ gap: space[2] }}>
+            <MonoLabel>COLOR HEX VALUE</MonoLabel>
+            <TextInput
+              value={editValue}
+              onChangeText={handleValueChange}
+              placeholder="Color hex code"
+              placeholderTextColor={colors.textSecondary}
+              style={{
+                height: 44,
+                paddingHorizontal: space[3],
+                borderRadius: radius.md,
+                borderWidth: 1,
+                borderColor: colors.border,
+                backgroundColor: colors.surfaceElevated,
+                color: colors.textPrimary,
+                fontFamily: 'monospace',
+              }}
+            />
+            <MonoLabel style={{ fontSize: 11, color: colors.textSecondary }}>
+              Accepts any hex color token to sync styling across the website.
+            </MonoLabel>
+          </View>
+        ) : null}
+
+        {/* Image Input Control */}
+        {selectedEl.type === 'image' ? (
+          <View style={{ gap: space[3] }}>
+            <MonoLabel>IMAGE URL (IMGBB / CDN)</MonoLabel>
+            {editValue ? (
+              <View
+                style={{
+                  height: 160,
+                  borderRadius: radius.md,
+                  overflow: 'hidden',
+                  backgroundColor: colors.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                }}
+              >
+                <Image
+                  source={{ uri: editValue }}
+                  style={{ width: '100%', height: '100%' }}
+                  resizeMode="cover"
+                />
+              </View>
+            ) : null}
+
+            <TextInput
+              value={editValue}
+              onChangeText={handleValueChange}
+              placeholder="https://i.ibb.co/..."
+              placeholderTextColor={colors.textSecondary}
+              style={{
+                height: 44,
+                paddingHorizontal: space[3],
+                borderRadius: radius.md,
+                borderWidth: 1,
+                borderColor: colors.border,
+                backgroundColor: colors.surfaceElevated,
+                color: colors.textPrimary,
+                fontSize: 12,
+              }}
+            />
+
+            <CmsButton
+              variant="outline"
+              label={isUploading ? 'Uploading to ImgBB…' : 'Pick Photo from Device Library'}
+              icon={
+                isUploading ? (
+                  <ActivityIndicator size="small" color={colors.accent} />
+                ) : (
+                  <Upload size={16} color={colors.textPrimary} />
+                )
+              }
+              onPress={handleUploadImage}
+              disabled={isUploading}
+            />
+          </View>
+        ) : null}
+
+        {/* Radius Switcher */}
+        {selectedEl.type === 'radius' ? (
+          <View style={{ gap: space[2] }}>
+            <MonoLabel>CORNER RADIUS STYLE</MonoLabel>
+            <View style={{ flexDirection: 'row', gap: space[2] }}>
+              {(['sharp', 'soft', 'round'] as const).map((r) => (
+                <Pressable
+                  key={r}
+                  onPress={() => handleValueChange(r)}
+                  style={{
+                    flex: 1,
+                    paddingVertical: space[2],
+                    alignItems: 'center',
+                    borderRadius: radius.md,
+                    borderWidth: 1,
+                    borderColor: editValue === r ? colors.accent : colors.border,
+                    backgroundColor:
+                      editValue === r ? colors.surfaceElevated : colors.surface,
+                  }}
+                >
+                  <MonoLabel
+                    style={{
+                      color: editValue === r ? colors.accent : colors.textPrimary,
+                      fontWeight: '700',
+                    }}
+                  >
+                    {r.toUpperCase()}
+                  </MonoLabel>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        ) : null}
+
+        {/* Switch Control */}
+        {selectedEl.type === 'switch' ? (
+          <View style={{ gap: space[2] }}>
+            <MonoLabel>ACTIVE TOGGLE</MonoLabel>
+            <View style={{ flexDirection: 'row', gap: space[2] }}>
+              {[
+                { val: 'true', label: 'ENABLED' },
+                { val: 'false', label: 'DISABLED' },
+              ].map((opt) => (
+                <Pressable
+                  key={opt.val}
+                  onPress={() => handleValueChange(opt.val)}
+                  style={{
+                    flex: 1,
+                    paddingVertical: space[2],
+                    alignItems: 'center',
+                    borderRadius: radius.md,
+                    borderWidth: 1,
+                    borderColor: editValue === opt.val ? colors.accent : colors.border,
+                    backgroundColor:
+                      editValue === opt.val ? colors.surfaceElevated : colors.surface,
+                  }}
+                >
+                  <MonoLabel
+                    style={{
+                      color: editValue === opt.val ? colors.accent : colors.textPrimary,
+                      fontWeight: '700',
+                    }}
+                  >
+                    {opt.label}
+                  </MonoLabel>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        ) : null}
+
+        {/* Save Status Banner */}
+        {saveStatus ? (
+          <View
+            style={{
+              padding: space[3],
+              borderRadius: radius.md,
+              backgroundColor: saveStatus.includes('Error')
+                ? chrome.statusDanger
+                : colors.surfaceElevated,
+              borderWidth: 1,
+              borderColor: colors.border,
+            }}
+          >
+            <MonoLabel
+              style={{
+                color: saveStatus.includes('Error')
+                  ? colors.background
+                  : colors.accent,
+                fontWeight: '700',
+              }}
+            >
+              {saveStatus}
+            </MonoLabel>
+          </View>
+        ) : null}
+
+        {/* Actions */}
+        <View style={{ gap: space[2], paddingTop: space[2] }}>
+          <CmsButton
+            variant="solid"
+            label={isSaving ? 'Publishing to Firestore…' : 'Save & Publish Changes'}
+            icon={
+              isSaving ? (
+                <ActivityIndicator size="small" color={colors.background} />
+              ) : (
+                <Save size={16} color={colors.background} />
+              )
+            }
+            onPress={handleSaveAndPublish}
+            disabled={isSaving}
+          />
+
+          <CmsButton
+            variant="ghost"
+            label="Close Element Editor"
+            icon={<X size={15} color={colors.textSecondary} />}
+            onPress={() => setSelectedEl(null)}
+          />
+        </View>
+      </SurfaceCard>
+    );
+  };
+
   return (
     <ScreenScaffold
       title="Visual Studio"
-      subtitle="LIVE CLICK-TO-EDIT INSPECTOR"
+      subtitle="LIVE CLICK-TO-EDIT ELEMENT INSPECTOR"
       rightSlot={
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
           <Pressable
@@ -663,57 +1473,43 @@ export default function VisualStudioInspectorScreen(): React.JSX.Element {
                     size={14}
                     color={device === 'mobile' ? colors.accent : colors.textSecondary}
                   />
-                  <MonoLabel style={{ fontSize: 10 }}>390px</MonoLabel>
+                  <MonoLabel style={{ fontSize: 10 }}>Mobile</MonoLabel>
                 </Pressable>
               </View>
 
-              {/* URL pill */}
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <MonoLabel style={{ fontSize: 11, color: colors.textSecondary }}>
-                  {iframeSrc}
-                </MonoLabel>
-              </View>
+              {/* Website URL display */}
+              <MonoLabel style={{ fontSize: 10, color: colors.textSecondary }}>
+                {websiteUrl}
+              </MonoLabel>
             </View>
 
-            {/* Canvas / Iframe Container */}
+            {/* Live iframe canvas */}
             <View
               style={{
                 flex: 1,
                 alignItems: 'center',
                 justifyContent: 'center',
-                backgroundColor: colors.background,
-                padding: space[2],
+                backgroundColor: colors.surfaceElevated,
                 overflow: 'hidden',
               }}
             >
-              <View
+              <iframe
+                ref={iframeRef}
+                key={iframeKey}
+                src={iframeSrc}
+                title="Website Live Inspector Canvas"
                 style={{
                   width: getViewportWidth(),
                   height: '100%',
-                  borderRadius: device === 'desktop' ? 0 : radius.md,
-                  borderWidth: device === 'desktop' ? 0 : 1,
-                  borderColor: colors.border,
-                  overflow: 'hidden',
+                  border: 'none',
+                  transition: 'width 0.25s ease',
                   backgroundColor: colors.background,
                 }}
-              >
-                {React.createElement('iframe', {
-                  key: iframeKey,
-                  ref: iframeRef,
-                  src: iframeSrc,
-                  title: 'Visual Live Preview',
-                  style: {
-                    width: '100%',
-                    height: '100%',
-                    border: 'none',
-                    backgroundColor: 'transparent',
-                  },
-                })}
-              </View>
+              />
             </View>
           </View>
 
-          {/* RIGHT: Element Inspector & Property Panel */}
+          {/* RIGHT: Element Workbench Panel */}
           <View
             style={{
               width: 380,
@@ -721,255 +1517,61 @@ export default function VisualStudioInspectorScreen(): React.JSX.Element {
               borderWidth: 1,
               borderColor: colors.border,
               backgroundColor: colors.surface,
-              display: 'flex',
-              flexDirection: 'column',
+              padding: space[3],
               overflow: 'hidden',
             }}
           >
-            {/* Inspector Panel Header */}
-            <View
-              style={{
-                padding: space[3],
-                borderBottomWidth: 1,
-                borderBottomColor: colors.border,
-                backgroundColor: colors.surfaceElevated,
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-              }}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-                <Layers size={16} color={colors.accent} />
-                <SectionTitle style={{ fontSize: 14 }}>Element Inspector</SectionTitle>
-              </View>
-
-              <StatusPill status={selectedEl ? 'published' : 'draft'} />
-            </View>
-
-            <ScrollView
-              contentContainerStyle={{
-                padding: space[4],
-                gap: space[4],
-              }}
-              style={{ flex: 1 }}
-            >
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space[3] }}>
               {selectedEl ? (
-                /* Selected Element Editor */
+                renderEditorPanel()
+              ) : (
                 <View style={{ gap: space[3] }}>
                   <SurfaceCard elevated style={{ gap: space[2] }}>
-                    <MonoLabel color={colors.accent}>SELECTED ELEMENT</MonoLabel>
-                    <Text
-                      style={{
-                        fontSize: 16,
-                        fontWeight: '700',
-                        color: colors.textPrimary,
-                      }}
-                    >
-                      {selectedEl.title}
+                    <MonoLabel color={colors.accent}>INSPECT MODE ACTIVE</MonoLabel>
+                    <Text style={{ fontSize: 13, lineHeight: 18, color: colors.textSecondary }}>
+                      Click any highlighted section or element on the live preview to edit it, or pick an element from the directory below.
                     </Text>
-                    <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap' }}>
-                      <MonoLabel style={{ fontSize: 11, color: colors.textSecondary }}>
-                        Field: {selectedEl.field}
-                      </MonoLabel>
-                      {selectedEl.targetTag ? (
-                        <MonoLabel style={{ fontSize: 11, color: colors.textSecondary }}>
-                          Tag: {selectedEl.targetTag}
-                        </MonoLabel>
-                      ) : null}
-                    </View>
                   </SurfaceCard>
 
-                  {/* Field Input Control */}
-                  {selectedEl.type === 'text' || selectedEl.type === 'textarea' ? (
-                    <View style={{ gap: 6 }}>
-                      <MonoLabel>VALUE (LIVE SYNC)</MonoLabel>
-                      <TextInput
-                        value={editValue}
-                        onChangeText={handleValueChange}
-                        multiline={selectedEl.type === 'textarea'}
-                        numberOfLines={selectedEl.type === 'textarea' ? 4 : 1}
+                  {/* Category Filter Chips */}
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={{ gap: 6, paddingVertical: 2 }}
+                  >
+                    {CATEGORY_TABS.map((tab) => (
+                      <Pressable
+                        key={tab.key}
+                        onPress={() => setActiveCategory(tab.key)}
                         style={{
-                          minHeight: selectedEl.type === 'textarea' ? 90 : 44,
-                          padding: space[3],
-                          borderRadius: radius.md,
+                          paddingHorizontal: 10,
+                          paddingVertical: 5,
+                          borderRadius: radius.sm,
+                          backgroundColor:
+                            activeCategory === tab.key ? colors.accent : colors.surfaceElevated,
                           borderWidth: 1,
                           borderColor: colors.border,
-                          backgroundColor: colors.surfaceElevated,
-                          color: colors.textPrimary,
-                          fontSize: typeScale.body.fontSize,
-                          textAlignVertical: 'top',
-                        }}
-                      />
-                    </View>
-                  ) : null}
-
-                  {/* Color Input Control */}
-                  {selectedEl.type === 'color' ? (
-                    <View style={{ gap: space[2] }}>
-                      <MonoLabel>COLOR VALUE (LIVE SYNC)</MonoLabel>
-                      <TextInput
-                        value={editValue}
-                        onChangeText={handleValueChange}
-                        placeholder="Color or token"
-                        placeholderTextColor={colors.textSecondary}
-                        style={{
-                          height: 44,
-                          paddingHorizontal: space[3],
-                          borderRadius: radius.md,
-                          borderWidth: 1,
-                          borderColor: colors.border,
-                          backgroundColor: colors.surfaceElevated,
-                          color: colors.textPrimary,
-                          fontFamily: 'monospace',
-                        }}
-                      />
-                      <MonoLabel style={{ fontSize: 11, color: colors.textSecondary }}>
-                        Type any hex or css token to live-preview on website.
-                      </MonoLabel>
-                    </View>
-                  ) : null}
-
-                  {/* Image Input Control */}
-                  {selectedEl.type === 'image' ? (
-                    <View style={{ gap: space[3] }}>
-                      <MonoLabel>IMAGE URL (IMGBB)</MonoLabel>
-                      <TextInput
-                        value={editValue}
-                        onChangeText={handleValueChange}
-                        placeholder="https://i.ibb.co/..."
-                        placeholderTextColor={colors.textSecondary}
-                        style={{
-                          height: 44,
-                          paddingHorizontal: space[3],
-                          borderRadius: radius.md,
-                          borderWidth: 1,
-                          borderColor: colors.border,
-                          backgroundColor: colors.surfaceElevated,
-                          color: colors.textPrimary,
-                          fontSize: 12,
-                        }}
-                      />
-
-                      <CmsButton
-                        variant="outline"
-                        label={isUploading ? 'Uploading to ImgBB…' : 'Upload New Photo (ImgBB)'}
-                        icon={
-                          isUploading ? (
-                            <ActivityIndicator size="small" color={colors.accent} />
-                          ) : (
-                            <Upload size={16} color={colors.textPrimary} />
-                          )
-                        }
-                        onPress={handleUploadImage}
-                        disabled={isUploading}
-                      />
-                    </View>
-                  ) : null}
-
-                  {/* Radius switcher */}
-                  {selectedEl.type === 'radius' ? (
-                    <View style={{ gap: space[2] }}>
-                      <MonoLabel>CORNER RADIUS</MonoLabel>
-                      <View style={{ flexDirection: 'row', gap: space[2] }}>
-                        {(['sharp', 'soft', 'round'] as const).map((r) => (
-                          <Pressable
-                            key={r}
-                            onPress={() => handleValueChange(r)}
-                            style={{
-                              flex: 1,
-                              paddingVertical: space[2],
-                              alignItems: 'center',
-                              borderRadius: radius.md,
-                              borderWidth: 1,
-                              borderColor: editValue === r ? colors.accent : colors.border,
-                              backgroundColor:
-                                editValue === r ? colors.surfaceElevated : colors.surface,
-                            }}
-                          >
-                            <MonoLabel
-                              style={{
-                                color: editValue === r ? colors.accent : colors.textPrimary,
-                                fontWeight: '700',
-                              }}
-                            >
-                              {r.toUpperCase()}
-                            </MonoLabel>
-                          </Pressable>
-                        ))}
-                      </View>
-                    </View>
-                  ) : null}
-
-                  {/* Save Status Banner */}
-                  {saveStatus ? (
-                    <View
-                      style={{
-                        padding: space[3],
-                        borderRadius: radius.md,
-                        backgroundColor: saveStatus.includes('Error')
-                          ? chrome.statusDanger
-                          : colors.surfaceElevated,
-                        borderWidth: 1,
-                        borderColor: colors.border,
-                      }}
-                    >
-                      <MonoLabel
-                        style={{
-                          color: saveStatus.includes('Error')
-                            ? colors.background
-                            : colors.accent,
-                          fontWeight: '700',
                         }}
                       >
-                        {saveStatus}
-                      </MonoLabel>
-                    </View>
-                  ) : null}
+                        <MonoLabel
+                          style={{
+                            fontSize: 10,
+                            color:
+                              activeCategory === tab.key ? colors.background : colors.textPrimary,
+                            fontWeight: '600',
+                          }}
+                        >
+                          {tab.label}
+                        </MonoLabel>
+                      </Pressable>
+                    ))}
+                  </ScrollView>
 
-                  {/* Actions */}
-                  <View style={{ gap: space[2], paddingTop: space[2] }}>
-                    <CmsButton
-                      variant="solid"
-                      label={isSaving ? 'Publishing to Firestore…' : 'Save & Publish Changes'}
-                      icon={
-                        isSaving ? (
-                          <ActivityIndicator size="small" color={colors.background} />
-                        ) : (
-                          <Save size={16} color={colors.background} />
-                        )
-                      }
-                      onPress={handleSaveAndPublish}
-                      disabled={isSaving}
-                    />
-
-                    <CmsButton
-                      variant="ghost"
-                      label="Deselect Element"
-                      onPress={() => setSelectedEl(null)}
-                    />
-                  </View>
-                </View>
-              ) : (
-                /* No Element Selected: Helpful Prompts & Quick Shortcuts */
-                <View style={{ gap: space[4] }}>
-                  <SurfaceCard elevated style={{ gap: space[2] }}>
-                    <MonoLabel color={colors.accent}>INSPECT MODE ACTIVE</MonoLabel>
-                    <Text
-                      style={{
-                        fontSize: 14,
-                        lineHeight: 20,
-                        color: colors.textSecondary,
-                      }}
-                    >
-                      Hover and click any highlighted box on the live website preview to inspect and edit its content in real time.
-                    </Text>
-                  </SurfaceCard>
-
+                  {/* Target List */}
                   <View style={{ gap: space[2] }}>
-                    <MonoLabel>OR QUICK-INSPECT A SECTION</MonoLabel>
-                    {QUICK_INSPECT_TARGETS.map((target) => (
+                    {filteredTargets.map((target) => (
                       <Pressable
-                        key={target.field}
+                        key={target.id}
                         onPress={() => handleSelectQuickTarget(target)}
                         style={{
                           padding: space[3],
@@ -1012,39 +1614,157 @@ export default function VisualStudioInspectorScreen(): React.JSX.Element {
           </View>
         </View>
       ) : (
-        /* Mobile / Native Fallback */
-        <View style={{ gap: space[4] }}>
-          <SurfaceCard elevated style={{ gap: space[2] }}>
-            <MonoLabel color={colors.accent}>DESKTOP SPLIT-SCREEN WORKBENCH</MonoLabel>
-            <SectionTitle>Visual Studio Inspector</SectionTitle>
-            <BodyText muted>
-              The full two-way split-screen visual inspector with live hover bounds and viewport device emulation is optimized for desktop browsers at http://localhost:8081.
-            </BodyText>
-          </SurfaceCard>
+        /* Mobile / Native Android Visual Studio Interface */
+        <View style={{ gap: space[3] }}>
+          {/* If an element is selected, show editor first */}
+          {selectedEl ? (
+            renderEditorPanel()
+          ) : (
+            <SurfaceCard
+              style={{
+                gap: space[2],
+                borderLeftWidth: 3,
+                borderLeftColor: colors.accent,
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+                <Sparkles size={16} color={colors.accent} />
+                <MonoLabel color={colors.accent}>VISUAL ELEMENT WORKBENCH</MonoLabel>
+              </View>
+              <BodyText small muted>
+                Tap any element below to inspect and customize its live text, images, badges, colors, or layout. Changes sync and publish to Firestore with one tap.
+              </BodyText>
+            </SurfaceCard>
+          )}
 
-          <View style={{ gap: space[2] }}>
-            <MonoLabel>MOBILE QUICK-EDIT SHORTCUTS</MonoLabel>
-            {QUICK_INSPECT_TARGETS.map((target) => (
-              <Pressable
-                key={target.field}
-                onPress={() => handleSelectQuickTarget(target)}
-                style={{
-                  padding: space[3],
-                  borderRadius: radius.md,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  backgroundColor: colors.surface,
-                  gap: 2,
-                }}
-              >
-                <Text style={{ fontSize: 14, fontWeight: '600', color: colors.textPrimary }}>
-                  {target.title}
-                </Text>
-                <BodyText small muted>
-                  {target.description}
-                </BodyText>
+          {/* Search Box */}
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              backgroundColor: colors.surfaceElevated,
+              borderRadius: radius.md,
+              borderWidth: 1,
+              borderColor: colors.border,
+              paddingHorizontal: space[3],
+              gap: space[2],
+              height: 44,
+            }}
+          >
+            <Search size={16} color={colors.textSecondary} />
+            <TextInput
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder="Search page elements, badges, headlines…"
+              placeholderTextColor={colors.textSecondary}
+              style={{
+                flex: 1,
+                color: colors.textPrimary,
+                fontSize: 13,
+              }}
+            />
+            {searchQuery.length > 0 ? (
+              <Pressable onPress={() => setSearchQuery('')}>
+                <X size={16} color={colors.textSecondary} />
               </Pressable>
-            ))}
+            ) : null}
+          </View>
+
+          {/* Horizontal Category Filter Pills */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: space[2], paddingVertical: 2 }}
+          >
+            {CATEGORY_TABS.map((tab) => {
+              const active = activeCategory === tab.key;
+              return (
+                <Pressable
+                  key={tab.key}
+                  onPress={() => setActiveCategory(tab.key)}
+                  style={{
+                    paddingHorizontal: space[3],
+                    paddingVertical: 8,
+                    borderRadius: radius.md,
+                    backgroundColor: active ? colors.accent : colors.surfaceElevated,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                  }}
+                >
+                  <MonoLabel
+                    style={{
+                      fontSize: 11,
+                      color: active ? colors.background : colors.textPrimary,
+                      fontWeight: '700',
+                    }}
+                  >
+                    {tab.label}
+                  </MonoLabel>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          {/* Target List */}
+          <View style={{ gap: space[2] }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <MonoLabel color={colors.textSecondary}>
+                {filteredTargets.length} ELEMENTS AVAILABLE
+              </MonoLabel>
+              <MonoLabel color={colors.accent}>TAP TO EDIT</MonoLabel>
+            </View>
+
+            {filteredTargets.map((target) => {
+              const isCurrent = selectedEl?.field === target.field;
+              return (
+                <Pressable
+                  key={target.id}
+                  onPress={() => handleSelectQuickTarget(target)}
+                  style={{
+                    padding: space[3],
+                    borderRadius: radius.md,
+                    borderWidth: 1,
+                    borderColor: isCurrent ? colors.accent : colors.border,
+                    backgroundColor: isCurrent ? colors.surfaceElevated : colors.surface,
+                    gap: 4,
+                  }}
+                >
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                    }}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Text
+                        style={{
+                          fontSize: 14,
+                          fontWeight: '600',
+                          color: colors.textPrimary,
+                        }}
+                      >
+                        {target.title}
+                      </Text>
+                      <MonoLabel style={{ fontSize: 9, color: colors.accentSecondary }}>
+                        [{target.categoryLabel}]
+                      </MonoLabel>
+                    </View>
+                    <MonoLabel style={{ fontSize: 10, color: colors.accent }}>
+                      [{target.type}]
+                    </MonoLabel>
+                  </View>
+
+                  <MonoLabel style={{ fontSize: 10, color: colors.textSecondary }}>
+                    {target.pageLocation}
+                  </MonoLabel>
+
+                  <BodyText small muted numberOfLines={2}>
+                    {target.description}
+                  </BodyText>
+                </Pressable>
+              );
+            })}
           </View>
         </View>
       )}
