@@ -8,10 +8,11 @@
     "dev": "next dev",
     "prebuild": "tsc -b ../../packages/shared-config ../../packages/shared-types ../../packages/design-tokens ../../packages/validation ../../packages/api-client",
     "build": "next build",
+    "postbuild": "node -e 'const fs=require(\"fs\");if(!fs.existsSync(\"dist\")){try{fs.symlinkSync(\".next\",\"dist\",\"junction\")}catch{fs.cpSync(\".next\",\"dist\",{recursive:true})}}'",
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit && tsc -p tsconfig.test.json --noEmit",
     "test": "vitest run",
-    "clean": "rm -rf .next *.tsbuildinfo"
+    "clean": "rm -rf .next dist *.tsbuildinfo"
   },
   "dependencies": {
     "@react-three/fiber": "^9.8.2",
