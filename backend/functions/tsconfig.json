@@ -1,0 +1,4 @@
+{
+  "extends": "@studio/shared-config/tsconfig/node.json",
+  "include": ["src"]
+}

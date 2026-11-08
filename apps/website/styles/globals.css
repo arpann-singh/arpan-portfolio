@@ -1,0 +1,460 @@
+@import 'tailwindcss';
+
+/* ==========================================================================
+   Creative Studio — Semantic Tailwind v4 Token Mapping
+   --------------------------------------------------------------------------
+   Every colour, font, radius and shadow resolves exclusively through
+   `--studio-*` CSS custom properties injected by `ThemeStyleSheet` from
+   `@studio/design-tokens`. Components never hardcode raw hex colours.
+   ========================================================================== */
+
+@theme inline {
+  --color-canvas: var(--studio-color-bg);
+  --color-surface: var(--studio-color-surface);
+  --color-surface-elevated: var(--studio-color-surface-elevated);
+  --color-ink: var(--studio-color-text-primary);
+  --color-ink-muted: var(--studio-color-text-secondary);
+  --color-accent: var(--studio-color-accent);
+  --color-accent-coral: var(--studio-color-accent-secondary);
+  --color-hairline: var(--studio-color-border);
+  --color-status-success: var(--studio-color-success);
+  --color-status-warning: var(--studio-color-warning);
+  --color-status-danger: var(--studio-color-danger);
+
+  --font-display: var(--studio-font-display);
+  --font-sans: var(--studio-font-body);
+  --font-editorial: var(--studio-font-editorial);
+  --font-mono: var(--studio-font-mono);
+
+  --radius-studio-none: var(--studio-radius-none);
+  --radius-studio-sm: var(--studio-radius-sm);
+  --radius-studio-md: var(--studio-radius-md);
+  --radius-studio-lg: var(--studio-radius-lg);
+  --radius-studio-pill: var(--studio-radius-pill);
+
+  --shadow-studio-subtle: var(--studio-shadow-subtle);
+  --shadow-studio-elevated: var(--studio-shadow-elevated);
+  --shadow-studio-floating: var(--studio-shadow-floating);
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    border-color: var(--studio-color-border);
+  }
+
+  html {
+    background-color: var(--studio-color-bg);
+    color: var(--studio-color-text-primary);
+    font-family: var(--studio-font-body);
+    font-size: 16px;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+
+  body {
+    min-height: 100dvh;
+    background-color: var(--studio-color-bg);
+    color: var(--studio-color-text-primary);
+    font-size: var(--studio-text-body);
+    line-height: var(--studio-text-body-lh);
+    overflow-x: clip;
+  }
+
+  ::selection {
+    background-color: color-mix(in oklab, var(--studio-color-accent) 28%, transparent);
+    color: var(--studio-color-text-primary);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--studio-color-accent);
+    outline-offset: 3px;
+  }
+}
+
+/* ==========================================================================
+   Fluid Editorial Type Utilities (driven by `--studio-text-*` clamp tokens)
+   ========================================================================== */
+
+.studio-type-hero {
+  font-family: var(--studio-font-display);
+  font-size: var(--studio-text-hero);
+  line-height: var(--studio-text-hero-lh);
+  letter-spacing: var(--studio-text-hero-ls);
+  text-wrap: balance;
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+
+.studio-type-h1 {
+  font-family: var(--studio-font-display);
+  font-size: var(--studio-text-h1);
+  line-height: var(--studio-text-h1-lh);
+  letter-spacing: var(--studio-text-h1-ls);
+}
+
+.studio-type-h2 {
+  font-family: var(--studio-font-display);
+  font-size: var(--studio-text-h2);
+  line-height: var(--studio-text-h2-lh);
+  letter-spacing: var(--studio-text-h2-ls);
+}
+
+.studio-type-h3 {
+  font-family: var(--studio-font-display);
+  font-size: var(--studio-text-h3);
+  line-height: var(--studio-text-h3-lh);
+  letter-spacing: var(--studio-text-h3-ls);
+}
+
+.studio-type-h4 {
+  font-family: var(--studio-font-display);
+  font-size: var(--studio-text-h4);
+  line-height: var(--studio-text-h4-lh);
+  letter-spacing: var(--studio-text-h4-ls);
+}
+
+.studio-type-lead {
+  font-family: var(--studio-font-editorial);
+  font-size: var(--studio-text-lead);
+  line-height: var(--studio-text-lead-lh);
+}
+
+.studio-type-body {
+  font-family: var(--studio-font-body);
+  font-size: var(--studio-text-body);
+  line-height: var(--studio-text-body-lh);
+}
+
+.studio-type-small {
+  font-family: var(--studio-font-body);
+  font-size: var(--studio-text-small);
+  line-height: 1.5;
+}
+
+.studio-type-mono {
+  font-family: var(--studio-font-mono);
+  font-size: var(--studio-text-mono);
+  line-height: 1.4;
+  letter-spacing: var(--studio-text-mono-ls);
+}
+
+/* ==========================================================================
+   Responsive Spacing & Editorial Grid Helpers
+   ========================================================================== */
+
+.studio-container {
+  width: 100%;
+  max-width: var(--studio-grid-max-width);
+  margin-inline: auto;
+  padding-inline: var(--studio-space-gutter);
+}
+
+.studio-section-spacing {
+  padding-block: var(--studio-space-section-y);
+}
+
+.studio-editorial-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--studio-space-grid-gap);
+}
+
+@media (min-width: 768px) {
+  .studio-editorial-grid {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .studio-editorial-grid {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+}
+
+/* ==========================================================================
+   Editorial Studio Marquee Ticker
+   ========================================================================== */
+
+@keyframes marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  animation: marquee 35s linear infinite;
+  will-change: transform;
+}
+
+/* ==========================================================================
+   Continuous Ambient Architectural Grid Background
+   --------------------------------------------------------------------------
+   Slow, continuous CSS-driven grid drift behind all pages in light and dark
+   themes. Zero JavaScript overhead, hardware-accelerated, respects reduced motion.
+   ========================================================================== */
+
+@keyframes studioGridDrift {
+  0% {
+    background-position: 0px 0px;
+  }
+  100% {
+    background-position: 56px 56px;
+  }
+}
+
+.studio-ambient-grid {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background-size: 56px 56px;
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--studio-color-text-primary) 10%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--studio-color-text-primary) 10%, transparent) 1px, transparent 1px);
+  mask-image: radial-gradient(ellipse 90% 80% at 50% 35%, black 45%, transparent 95%);
+  -webkit-mask-image: radial-gradient(ellipse 90% 80% at 50% 35%, black 45%, transparent 95%);
+  animation: studioGridDrift 60s linear infinite;
+  will-change: background-position;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-ambient-grid {
+    animation: none;
+  }
+}
+
+/* ==========================================================================
+   Architectural Swiss Section Borders & Technical Framing
+   ========================================================================== */
+
+.studio-section-rule {
+  height: 1px;
+  width: 100%;
+  background-color: color-mix(in oklab, var(--studio-color-border) 75%, var(--studio-color-text-primary) 25%);
+}
+
+.studio-corner-cross {
+  font-family: var(--studio-font-mono);
+  font-size: 11px;
+  line-height: 1;
+  color: var(--studio-color-accent);
+  user-select: none;
+}
+
+/* ==========================================================================
+   Architectural Section SVG Background Animations (60fps / GPU Accelerated)
+   ========================================================================== */
+
+@keyframes studioLidarScan {
+  0% {
+    transform: translateY(-20%);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.8;
+  }
+  85% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: translateY(120%);
+    opacity: 0;
+  }
+}
+
+@keyframes studioLissajousFloat {
+  0%, 100% {
+    transform: scale(1) rotate(0deg);
+  }
+  50% {
+    transform: scale(1.04) rotate(1.5deg);
+  }
+}
+
+@keyframes studioApertureRotate {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes studioNetworkPulse {
+  0% {
+    stroke-dashoffset: 120;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes studioCircuitPulse {
+  0% {
+    stroke-dashoffset: 80;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes studioRadioWave {
+  0% {
+    r: 6;
+    opacity: 0.9;
+  }
+  100% {
+    r: 46;
+    opacity: 0;
+  }
+}
+
+@keyframes studioVennRotate {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes studioVennCounterRotate {
+  0% {
+    transform: rotate(360deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes studioContourBreathe {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: scale(1.03);
+    opacity: 1;
+  }
+}
+
+@keyframes studioHorizonSweep {
+  0%, 100% {
+    transform: translateX(-16px);
+  }
+  50% {
+    transform: translateX(16px);
+  }
+}
+
+@keyframes studioCursorBlink {
+  0%, 49% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0;
+  }
+}
+
+@keyframes studioPenBob {
+  0%, 100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(-3px, -5px);
+  }
+}
+
+.anim-lidar-scan {
+  animation: studioLidarScan 8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.anim-lissajous-float {
+  animation: studioLissajousFloat 14s ease-in-out infinite;
+  will-change: transform;
+}
+
+.anim-aperture-rotate {
+  animation: studioApertureRotate 50s linear infinite;
+  will-change: transform;
+}
+
+.anim-network-pulse {
+  stroke-dasharray: 20 60;
+  animation: studioNetworkPulse 6s linear infinite;
+  will-change: stroke-dashoffset;
+}
+
+.anim-circuit-pulse {
+  stroke-dasharray: 12 36;
+  animation: studioCircuitPulse 4s linear infinite;
+  will-change: stroke-dashoffset;
+}
+
+.anim-radio-wave {
+  animation: studioRadioWave 3.5s cubic-bezier(0, 0.2, 0.8, 1) infinite;
+  will-change: r, opacity;
+}
+
+.anim-venn-rotate {
+  animation: studioVennRotate 40s linear infinite;
+  will-change: transform;
+}
+
+.anim-venn-counter {
+  animation: studioVennCounterRotate 35s linear infinite;
+  will-change: transform;
+}
+
+.anim-contour-breathe {
+  animation: studioContourBreathe 10s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.anim-horizon-sweep {
+  animation: studioHorizonSweep 12s ease-in-out infinite;
+  will-change: transform;
+}
+
+.anim-cursor-blink {
+  animation: studioCursorBlink 1.1s steps(1) infinite;
+}
+
+.anim-pen-bob {
+  animation: studioPenBob 6s ease-in-out infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-lidar-scan,
+  .anim-lissajous-float,
+  .anim-aperture-rotate,
+  .anim-network-pulse,
+  .anim-circuit-pulse,
+  .anim-radio-wave,
+  .anim-venn-rotate,
+  .anim-venn-counter,
+  .anim-contour-breathe,
+  .anim-horizon-sweep,
+  .anim-cursor-blink,
+  .anim-pen-bob {
+    animation: none !important;
+  }
+}
+
+

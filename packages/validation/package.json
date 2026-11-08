@@ -1,0 +1,34 @@
+{
+  "name": "@studio/validation",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Zod draft/publish content schemas, WCAG publish gates, spam checks and API request validators shared across web, Android and Cloud Functions.",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b && tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "clean": "rm -rf dist *.tsbuildinfo"
+  },
+  "dependencies": {
+    "@studio/design-tokens": "workspace:*",
+    "@studio/shared-types": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@studio/shared-config": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

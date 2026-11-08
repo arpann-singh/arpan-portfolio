@@ -1,0 +1,38 @@
+{
+  "name": "@studio/functions",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./lib/index.js",
+  "engines": {
+    "node": "22"
+  },
+  "description": "Firebase Cloud Functions HTTP API, Clerk JWT verification, Firestore persistence and ImgBB media service.",
+  "scripts": {
+    "build": "esbuild src/index.ts src/dev-server.ts --bundle --platform=node --target=node22 --format=esm --sourcemap --outdir=lib --external:firebase-admin --external:firebase-admin/* --external:firebase-functions --external:firebase-functions/* --external:@clerk/backend && esbuild scripts/provision-admin.ts scripts/seed-studio.ts scripts/set-admin-user.ts --bundle --platform=node --target=node22 --format=esm --outdir=lib/scripts --external:firebase-admin --external:firebase-admin/* --external:firebase-functions --external:firebase-functions/* --external:@clerk/backend",
+    "dev": "pnpm build && node lib/dev-server.js",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "test": "vitest run",
+    "provision:admin": "node lib/scripts/provision-admin.js",
+    "seed:studio": "node lib/scripts/seed-studio.js",
+    "set:user": "node lib/scripts/set-admin-user.js",
+    "clean": "rm -rf lib dist *.tsbuildinfo"
+  },
+  "dependencies": {
+    "@clerk/backend": "^3.26.5",
+    "@studio/api-client": "workspace:*",
+    "@studio/design-tokens": "workspace:*",
+    "@studio/shared-config": "workspace:*",
+    "@studio/shared-types": "workspace:*",
+    "@studio/validation": "workspace:*",
+    "firebase-admin": "^14.5.0",
+    "firebase-functions": "^7.4.0",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "esbuild": "^0.28.2",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

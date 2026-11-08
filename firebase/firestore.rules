@@ -1,0 +1,73 @@
+rules_version = '2';
+
+// =====================================================================
+// Cloud Firestore Security Rules — Portfolio CMS
+// =====================================================================
+//
+// POLICY: DENY ALL CLIENT ACCESS (read AND write, every path, every
+// subcollection, authenticated or not).
+//
+// Why deny-all?
+//
+// 1. Clerk identity boundary
+//    Users authenticate with Clerk, NOT Firebase Authentication, and no
+//    Clerk -> Firebase custom-token integration is configured. Firestore
+//    Security Rules cannot verify Clerk session tokens, so `request.auth`
+//    can never carry a trustworthy Clerk identity or admin role here.
+//    Any rule based on `request.auth` would therefore be either useless or
+//    exploitable (e.g. anonymous / self-registered Firebase Auth users).
+//
+// 2. All data access is server-side via the Admin SDK
+//    Every read and write is performed by Firebase Cloud Functions using
+//    the Firebase Admin SDK, which bypasses Security Rules entirely.
+//      - The public Next.js website reads published content only through
+//        public Cloud Functions HTTP endpoints (never the client SDK).
+//      - The Android admin app (Expo) talks only to protected Cloud
+//        Functions that verify the Clerk session server-side.
+//    No client needs direct Firestore access, so none is granted.
+//
+// 3. Drafts are co-located with published snapshots
+//    Content documents hold both a `draft` working copy and a `published`
+//    snapshot in the SAME document. Firestore rules are document-level
+//    (no per-field read filtering), so granting ANY client read on these
+//    documents would leak unpublished drafts. Other collections
+//    (admins, contact_messages, activity_logs, rate_limits, ...) contain
+//    PII or operational data that must never be client-readable.
+//
+// ---------------------------------------------------------------------
+// Collections covered by this deny-all (non-exhaustive; the recursive
+// wildcard below applies to EVERY current and future path):
+//   admins, profile, projects (+ revisions), project_categories, skills,
+//   experience, education, graphic_design, photography,
+//   photography_collections, blog_posts, website_settings, design_tokens,
+//   navigation, contact_messages, media, activity_logs, rate_limits,
+//   and `revisions` subcollections under any content document.
+// ---------------------------------------------------------------------
+//
+// !!! CHANGING THIS POLICY !!!
+// If direct client access to Firestore is EVER introduced, it MUST come
+// with:
+//   (a) an explicitly configured and verified Clerk -> Firebase Auth
+//       integration (e.g. Clerk-issued Firebase custom tokens) so that
+//       `request.auth` reflects a trusted identity, with admin authority
+//       derived only from verified custom claims — never from client-
+//       writable document data; and
+//   (b) a field-level data review: drafts must be split out of any
+//       document that becomes client-readable, PII must be isolated, and
+//       every allowed write must use strict validator functions
+//       (types, size limits, allowed keys, immutable fields) applied to
+//       BOTH create and update.
+// Until then, keep this file deny-all.
+// =====================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Recursive wildcard: matches every document in every collection and
+    // every nested subcollection at any depth. No other `allow` statements
+    // exist anywhere in this file, so nothing can re-open access.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

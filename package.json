@@ -1,0 +1,26 @@
+{
+  "name": "creative-portfolio",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Creative portfolio ecosystem: Next.js website, Expo Android CMS and Firebase backend sharing typed contracts.",
+  "packageManager": "pnpm@12.4.2",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build:packages": "tsc -b packages/shared-config packages/shared-types packages/design-tokens packages/validation packages/api-client",
+    "typecheck": "pnpm build:packages && pnpm -r --if-present run typecheck",
+    "test": "pnpm build:packages && pnpm -r --if-present run test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "clean": "pnpm -r --if-present run clean",
+    "set:user": "node backend/functions/lib/scripts/set-admin-user.js"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "prettier": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

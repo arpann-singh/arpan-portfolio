@@ -1,0 +1,9 @@
+{
+  "extends": "@studio/shared-config/tsconfig/library.json",
+  "compilerOptions": {
+    "composite": false,
+    "noEmit": true,
+    "types": ["node"]
+  },
+  "include": ["src", "test"]
+}

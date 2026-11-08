@@ -1,0 +1,7 @@
+dist
+.next
+coverage
+pnpm-lock.yaml
+*.tsbuildinfo
+next-env.d.ts
+

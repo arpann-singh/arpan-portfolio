@@ -1,0 +1,49 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# builds
+dist/
+build/
+.next/
+out/
+backend/functions/lib/
+next-env.d.ts
+*.tsbuildinfo
+coverage/
+
+# expo / android
+.expo/
+apps/admin/android/
+apps/admin/ios/
+*.apk
+*.aab
+*.keystore
+*.jks
+google-services.json
+
+# firebase
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+.runtimeconfig.json
+backend/functions/.secret.local
+
+# secrets — never commit
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+**/service-account*.json
+scratch/
+**/scratch/
+
+# os / editors
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.log
+
