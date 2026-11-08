@@ -6,10 +6,11 @@
   "description": "Creative portfolio ecosystem: Next.js website, Expo Android CMS and Firebase backend sharing typed contracts.",
   "packageManager": "pnpm@12.4.2",
   "engines": {
-    "node": ">=22"
+    "node": "22.x || 24.x"
   },
   "scripts": {
     "build:packages": "tsc -b packages/shared-config packages/shared-types packages/design-tokens packages/validation packages/api-client",
+    "build": "pnpm build:packages && pnpm --filter @studio/website build",
     "typecheck": "pnpm build:packages && pnpm -r --if-present run typecheck",
     "test": "pnpm build:packages && pnpm -r --if-present run test",
     "format": "prettier --write .",
