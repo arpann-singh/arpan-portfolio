@@ -10,7 +10,7 @@ const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
 const adminDir = path.resolve(rootDir, 'apps/admin');
 const androidDir = path.resolve(adminDir, 'android');
-const outputApkPath = path.resolve(androidDir, 'app/build/outputs/apk/debug/app-debug.apk');
+const outputApkPath = path.resolve(androidDir, 'app/build/outputs/apk/release/app-release.apk');
 const rootDestApkPath = path.resolve(rootDir, 'CreativeStudio-CMS-Admin.apk');
 
 function resolveJavaHome() {
@@ -98,10 +98,10 @@ async function buildApk() {
     return false;
   }
 
-  // 2. Run Gradle AssembleDebug
-  console.log('\n🔨 Step 2/2: Compiling APK with Gradle assembleDebug…');
+  // 2. Run Gradle AssembleRelease
+  console.log('\n🔨 Step 2/2: Compiling Standalone APK with Gradle assembleRelease…');
   const gradlewPath = path.resolve(androidDir, 'gradlew');
-  const gradleRes = spawnSync(gradlewPath, ['assembleDebug', '--no-daemon'], {
+  const gradleRes = spawnSync(gradlewPath, ['assembleRelease', '--no-daemon'], {
     cwd: androidDir,
     env,
     stdio: 'inherit',
