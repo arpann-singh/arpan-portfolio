@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { cacheTagsForCollectionPublish, cacheTagsForSingletonPublish } from '@studio/api-client';
+import {
+  CACHE_TAGS,
+  cacheTagsForCollectionPublish,
+  cacheTagsForSingletonPublish,
+} from '@studio/api-client';
 import {
   CONTENT_COLLECTIONS,
   DEFAULT_PAGE_SIZE,
@@ -1144,9 +1148,6 @@ export class PortfolioService {
     let oldRecord: MediaAssetRecord | null = null;
     if (meta.replaceMediaId) {
       oldRecord = await this.repo.getMediaRecord(meta.replaceMediaId);
-      if (!oldRecord) {
-        throw Errors.notFound(`Target media "${meta.replaceMediaId}" to replace was not found.`);
-      }
     }
 
     const inspected = inspectImageBytes(bytes);
@@ -1187,14 +1188,63 @@ export class PortfolioService {
     await this.repo.saveMediaRecord(record);
     const publicAsset = toPublicMediaAsset(record);
 
-    if (oldRecord) {
-      await this.repo.saveMediaRecord({
-        ...oldRecord,
-        replacedBy: mediaId,
-        updatedAt: isoNow,
-      });
-      await propagateMediaReplacement(this.repo, oldRecord.id, publicAsset, admin.id, isoNow);
+    if (meta.replaceMediaId) {
+      if (oldRecord) {
+        await this.repo.saveMediaRecord({
+          ...oldRecord,
+          replacedBy: mediaId,
+          updatedAt: isoNow,
+        });
+      }
+      await propagateMediaReplacement(
+        this.repo,
+        meta.replaceMediaId,
+        publicAsset,
+        admin.id,
+        isoNow,
+      );
+      if (meta.category === 'profile') {
+        const profileDoc = await this.repo.getSingleton('profile');
+        if (profileDoc) {
+          const nextPortrait = {
+            mediaId: publicAsset.id,
+            url: publicAsset.url,
+            thumbUrl: publicAsset.thumbUrl,
+            width: publicAsset.width,
+            height: publicAsset.height,
+            alt: publicAsset.alt,
+            blurDataUrl: null,
+          };
+          const nextDraft = { ...profileDoc.draft, portrait: nextPortrait };
+          const nextPublished = profileDoc.published
+            ? { ...profileDoc.published, portrait: nextPortrait }
+            : nextDraft;
+          await this.repo.saveSingleton(
+            'profile',
+            {
+              ...profileDoc,
+              draft: nextDraft,
+              published: nextPublished,
+              status: 'published',
+              hasUnpublishedChanges: false,
+              updatedAt: isoNow,
+              publishedAt: isoNow,
+              updatedBy: admin.id,
+            },
+            null,
+          );
+        }
+      }
       await syncAllMediaUsage(this.repo);
+      await this.revalidator.revalidateTags([
+        CACHE_TAGS.siteBundle,
+        CACHE_TAGS.singleton('profile'),
+        CACHE_TAGS.singleton('website_settings'),
+        CACHE_TAGS.collection('projects'),
+        CACHE_TAGS.collection('graphic_design'),
+        CACHE_TAGS.collection('photography'),
+        CACHE_TAGS.collection('blog_posts'),
+      ]);
       const refreshed = await this.repo.getMediaRecord(mediaId);
       await this.logActivity(
         admin,
@@ -1202,9 +1252,44 @@ export class PortfolioService {
         'media',
         mediaId,
         record.originalFilename,
-        `Replaced media "${oldRecord.originalFilename}" with "${record.originalFilename}"`,
+        `Replaced media "${oldRecord?.originalFilename ?? meta.replaceMediaId}" with "${record.originalFilename}"`,
       );
       return refreshed ? toPublicMediaAsset(refreshed) : publicAsset;
+    }
+
+    if (meta.category === 'profile') {
+      const profileDoc = await this.repo.getSingleton('profile');
+      if (profileDoc) {
+        const nextPortrait = {
+          mediaId: publicAsset.id,
+          url: publicAsset.url,
+          thumbUrl: publicAsset.thumbUrl,
+          width: publicAsset.width,
+          height: publicAsset.height,
+          alt: publicAsset.alt,
+          blurDataUrl: null,
+        };
+        const nextDraft = { ...profileDoc.draft, portrait: nextPortrait };
+        const nextPublished = profileDoc.published
+          ? { ...profileDoc.published, portrait: nextPortrait }
+          : nextDraft;
+        await this.repo.saveSingleton(
+          'profile',
+          {
+            ...profileDoc,
+            draft: nextDraft,
+            published: nextPublished,
+            status: 'published',
+            hasUnpublishedChanges: false,
+            updatedAt: isoNow,
+            publishedAt: isoNow,
+            updatedBy: admin.id,
+          },
+          null,
+        );
+        await syncAllMediaUsage(this.repo);
+        await this.revalidator.revalidateTags(cacheTagsForSingletonPublish('profile'));
+      }
     }
 
     await this.logActivity(
@@ -1215,7 +1300,8 @@ export class PortfolioService {
       record.originalFilename,
       `Uploaded media "${record.originalFilename}"`,
     );
-    return publicAsset;
+    const refreshed = await this.repo.getMediaRecord(mediaId);
+    return refreshed ? toPublicMediaAsset(refreshed) : publicAsset;
   }
 
   public async updateAdminMediaMetadata(

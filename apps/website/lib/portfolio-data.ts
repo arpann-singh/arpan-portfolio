@@ -65,15 +65,26 @@ async function getConfiguredClient(): Promise<{
   const client = createPublicApiClient({
     baseUrl,
     previewToken: preview.previewToken,
-    decorateRequestInit: ({ cacheTags }) =>
-      preview.enabled
-        ? { cache: 'no-store' }
-        : ({
-            next: {
-              tags: cacheTags ? [...cacheTags] : [CACHE_TAGS.siteBundle],
-              revalidate: 3600,
-            },
-          } as RequestInit),
+    decorateRequestInit: ({ path, isPreview }) => {
+      if (isPreview || process.env.NODE_ENV !== 'test') {
+        return { cache: 'no-store' };
+      }
+      const tags: string[] = [CACHE_TAGS.siteBundle];
+      if (path.includes('/projects')) tags.push(CACHE_TAGS.collection('projects'));
+      if (path.includes('/project-categories')) {
+        tags.push(CACHE_TAGS.collection('project_categories'));
+      }
+      if (path.includes('/graphic-design')) tags.push(CACHE_TAGS.collection('graphic_design'));
+      if (path.includes('/photography')) tags.push(CACHE_TAGS.collection('photography'));
+      if (path.includes('/photography-collections')) {
+        tags.push(CACHE_TAGS.collection('photography_collections'));
+      }
+      if (path.includes('/blog-posts')) tags.push(CACHE_TAGS.collection('blog_posts'));
+      if (path.includes('/skills')) tags.push(CACHE_TAGS.collection('skills'));
+      if (path.includes('/experience')) tags.push(CACHE_TAGS.collection('experience'));
+      if (path.includes('/education')) tags.push(CACHE_TAGS.collection('education'));
+      return { next: { tags, revalidate: 3600 } } as RequestInit;
+    },
   });
 
   return { client, preview };

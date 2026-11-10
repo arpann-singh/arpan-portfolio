@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import {
   checkContentPublishReadiness,
@@ -25,6 +25,33 @@ import {
   useSingletonRevisionsQuery,
 } from './use-admin-queries';
 import { useAdminRuntime } from './use-api-client';
+
+function extractMediaSignature(value: unknown): string {
+  if (!value || typeof value !== 'object') {
+    return '';
+  }
+  const signatures: string[] = [];
+  const visit = (node: unknown) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      for (const item of node) {
+        visit(item);
+      }
+      return;
+    }
+    const rec = node as Record<string, unknown>;
+    if (typeof rec.mediaId === 'string' && typeof rec.url === 'string') {
+      signatures.push(`${rec.mediaId}:${rec.url}`);
+    }
+    for (const val of Object.values(rec)) {
+      if (val && typeof val === 'object') {
+        visit(val);
+      }
+    }
+  };
+  visit(value);
+  return signatures.join('|');
+}
 
 export function useCollectionDocumentEditor<C extends ContentCollection>({
   collection,
@@ -55,29 +82,33 @@ export function useCollectionDocumentEditor<C extends ContentCollection>({
   const [isDirty, setIsDirty] = useState(false);
   const [lastError, setLastError] = useState<ClassifiedApiError | null>(null);
 
+  const draftRef = useRef<ContentCollectionMap[C]>(draft);
+  const serverUpdatedAtRef = useRef<string | null>(null);
+  const isDirtyRef = useRef<boolean>(false);
+  const autoSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   useEffect(() => {
     if (isNew) {
-      setDraft(createEmptyContentDraft(collection));
+      const initial = createEmptyContentDraft(collection);
+      draftRef.current = initial;
+      serverUpdatedAtRef.current = null;
+      isDirtyRef.current = false;
+      setDraft(initial);
       setServerUpdatedAt(null);
       setIsDirty(false);
       setLastError(null);
       return;
     }
-    if (docQuery.data && docQuery.data.updatedAt !== serverUpdatedAt) {
-      setDraft(docQuery.data.draft);
+    if (docQuery.data && docQuery.data.updatedAt !== serverUpdatedAtRef.current) {
+      serverUpdatedAtRef.current = docQuery.data.updatedAt;
       setServerUpdatedAt(docQuery.data.updatedAt);
-      setIsDirty(false);
+      if (!isDirtyRef.current) {
+        draftRef.current = docQuery.data.draft;
+        setDraft(docQuery.data.draft);
+      }
       setLastError(null);
     }
-  }, [isNew, collection, docQuery.data, serverUpdatedAt]);
-
-  const updateField = useCallback(
-    (updater: (prev: ContentCollectionMap[C]) => ContentCollectionMap[C]) => {
-      setDraft((prev) => updater(prev));
-      setIsDirty(true);
-    },
-    [],
-  );
+  }, [isNew, collection, docQuery.data]);
 
   const publishReadiness = useMemo(
     () => checkContentPublishReadiness(collection, draft),
@@ -98,6 +129,9 @@ export function useCollectionDocumentEditor<C extends ContentCollection>({
               text: 'Reload Server Copy',
               style: 'destructive',
               onPress: () => {
+                isDirtyRef.current = false;
+                serverUpdatedAtRef.current = null;
+                setIsDirty(false);
                 setServerUpdatedAt(null);
                 void docQuery.refetch();
               },
@@ -111,24 +145,57 @@ export function useCollectionDocumentEditor<C extends ContentCollection>({
     [docQuery],
   );
 
+  const updateDraftWithConflictRetry = useCallback(
+    async (nextDraft: ContentCollectionMap[C]) => {
+      let expectedUpdatedAt = serverUpdatedAtRef.current;
+      if (!expectedUpdatedAt) {
+        const latest = await api.collection(collection).get(id);
+        expectedUpdatedAt = latest.updatedAt;
+        serverUpdatedAtRef.current = expectedUpdatedAt;
+      }
+      try {
+        return await mutations.updateDraft.mutateAsync({
+          id,
+          payload: { draft: nextDraft, expectedUpdatedAt },
+        });
+      } catch (error) {
+        if (classifyApiError(error).isConflict) {
+          const latest = await api.collection(collection).get(id);
+          serverUpdatedAtRef.current = latest.updatedAt;
+          return await mutations.updateDraft.mutateAsync({
+            id,
+            payload: { draft: nextDraft, expectedUpdatedAt: latest.updatedAt },
+          });
+        }
+        throw error;
+      }
+    },
+    [api, collection, id, mutations.updateDraft],
+  );
+
   const saveDraft = useCallback(async () => {
+    if (autoSyncTimerRef.current) {
+      clearTimeout(autoSyncTimerRef.current);
+      autoSyncTimerRef.current = null;
+    }
     setLastError(null);
+    const currentDraft = draftRef.current;
     try {
       if (isNew) {
-        const created = await mutations.create.mutateAsync({ draft });
+        const created = await mutations.create.mutateAsync({ draft: currentDraft });
+        draftRef.current = created.draft;
+        serverUpdatedAtRef.current = created.updatedAt;
+        isDirtyRef.current = false;
         setDraft(created.draft);
         setServerUpdatedAt(created.updatedAt);
         setIsDirty(false);
         onCreated(created.id);
         return created;
       }
-      if (!serverUpdatedAt) {
-        return null;
-      }
-      const updated = await mutations.updateDraft.mutateAsync({
-        id,
-        payload: { draft, expectedUpdatedAt: serverUpdatedAt },
-      });
+      const updated = await updateDraftWithConflictRetry(currentDraft);
+      draftRef.current = updated.draft;
+      serverUpdatedAtRef.current = updated.updatedAt;
+      isDirtyRef.current = false;
       setDraft(updated.draft);
       setServerUpdatedAt(updated.updatedAt);
       setIsDirty(false);
@@ -137,31 +204,26 @@ export function useCollectionDocumentEditor<C extends ContentCollection>({
       handleError(error);
       return null;
     }
-  }, [
-    isNew,
-    mutations.create,
-    mutations.updateDraft,
-    draft,
-    serverUpdatedAt,
-    id,
-    onCreated,
-    handleError,
-  ]);
+  }, [isNew, mutations.create, onCreated, updateDraftWithConflictRetry, handleError]);
 
   const publish = useCallback(
-    async (note: string | null) => {
+    async (note: string | null, options?: { silent?: boolean }) => {
       if (isNew) {
         return;
       }
+      if (autoSyncTimerRef.current) {
+        clearTimeout(autoSyncTimerRef.current);
+        autoSyncTimerRef.current = null;
+      }
       setLastError(null);
       try {
-        let currentUpdatedAt = serverUpdatedAt;
-        if (isDirty && serverUpdatedAt) {
-          const saved = await mutations.updateDraft.mutateAsync({
-            id,
-            payload: { draft, expectedUpdatedAt: serverUpdatedAt },
-          });
+        let currentUpdatedAt = serverUpdatedAtRef.current;
+        if (isDirtyRef.current || !currentUpdatedAt) {
+          const saved = await updateDraftWithConflictRetry(draftRef.current);
           currentUpdatedAt = saved.updatedAt;
+          draftRef.current = saved.draft;
+          serverUpdatedAtRef.current = saved.updatedAt;
+          isDirtyRef.current = false;
           setDraft(saved.draft);
           setServerUpdatedAt(saved.updatedAt);
           setIsDirty(false);
@@ -169,45 +231,85 @@ export function useCollectionDocumentEditor<C extends ContentCollection>({
         if (!currentUpdatedAt) {
           return;
         }
-        const result = await mutations.publish.mutateAsync({
-          id,
-          payload: { expectedUpdatedAt: currentUpdatedAt, note },
-        });
+        let result;
+        try {
+          result = await mutations.publish.mutateAsync({
+            id,
+            payload: { expectedUpdatedAt: currentUpdatedAt, note },
+          });
+        } catch (pubErr) {
+          if (classifyApiError(pubErr).isConflict) {
+            const saved = await updateDraftWithConflictRetry(draftRef.current);
+            result = await mutations.publish.mutateAsync({
+              id,
+              payload: { expectedUpdatedAt: saved.updatedAt, note },
+            });
+          } else {
+            throw pubErr;
+          }
+        }
+        draftRef.current = result.document.draft;
+        serverUpdatedAtRef.current = result.document.updatedAt;
+        isDirtyRef.current = false;
         setDraft(result.document.draft);
         setServerUpdatedAt(result.document.updatedAt);
         setIsDirty(false);
-        if (!result.revalidated) {
-          Alert.alert(
-            'Published (Cache Notice)',
-            `Revision #${result.revision} is saved as published, though the website cache webhook did not respond immediately.`,
-          );
-        } else {
-          Alert.alert('Published Live', `Revision #${result.revision} is now live on the website.`);
+        if (!options?.silent) {
+          if (!result.revalidated) {
+            Alert.alert(
+              'Published (Cache Notice)',
+              `Revision #${result.revision} is saved as published, though the website cache webhook did not respond immediately.`,
+            );
+          } else {
+            Alert.alert('Published Live', `Revision #${result.revision} is now live on the website.`);
+          }
         }
       } catch (error) {
-        handleError(error);
+        if (!options?.silent) {
+          handleError(error);
+        }
       }
     },
-    [
-      isNew,
-      serverUpdatedAt,
-      isDirty,
-      mutations.updateDraft,
-      mutations.publish,
-      id,
-      draft,
-      handleError,
-    ],
+    [isNew, updateDraftWithConflictRetry, mutations.publish, id, handleError],
+  );
+
+  const updateField = useCallback(
+    (updater: (prev: ContentCollectionMap[C]) => ContentCollectionMap[C]) => {
+      const prev = draftRef.current;
+      const next = updater(prev);
+      const prevSig = extractMediaSignature(prev);
+      const nextSig = extractMediaSignature(next);
+      draftRef.current = next;
+      isDirtyRef.current = true;
+      setDraft(next);
+      setIsDirty(true);
+
+      if (!isNew && prevSig !== nextSig) {
+        if (autoSyncTimerRef.current) {
+          clearTimeout(autoSyncTimerRef.current);
+        }
+        autoSyncTimerRef.current = setTimeout(() => {
+          autoSyncTimerRef.current = null;
+          const readiness = checkContentPublishReadiness(collection, draftRef.current);
+          if (readiness.ready) {
+            void publish('Updated studio media asset', { silent: true });
+          } else {
+            void saveDraft();
+          }
+        }, 180);
+      }
+    },
+    [isNew, collection, publish, saveDraft],
   );
 
   const previewPath = useCallback(
     async (targetPath: string) => {
       try {
-        if (isDirty && !isNew && serverUpdatedAt) {
-          const saved = await mutations.updateDraft.mutateAsync({
-            id,
-            payload: { draft, expectedUpdatedAt: serverUpdatedAt },
-          });
+        if (isDirtyRef.current && !isNew) {
+          const saved = await updateDraftWithConflictRetry(draftRef.current);
+          draftRef.current = saved.draft;
+          serverUpdatedAtRef.current = saved.updatedAt;
+          isDirtyRef.current = false;
           setDraft(saved.draft);
           setServerUpdatedAt(saved.updatedAt);
           setIsDirty(false);
@@ -217,13 +319,14 @@ export function useCollectionDocumentEditor<C extends ContentCollection>({
         handleError(error);
       }
     },
-    [isDirty, isNew, serverUpdatedAt, mutations.updateDraft, id, draft, api, handleError],
+    [isNew, updateDraftWithConflictRetry, api, handleError],
   );
 
   const unpublish = useCallback(async () => {
     if (isNew) return;
     try {
       const updated = await mutations.unpublish.mutateAsync(id);
+      serverUpdatedAtRef.current = updated.updatedAt;
       setServerUpdatedAt(updated.updatedAt);
     } catch (error) {
       handleError(error);
@@ -234,6 +337,7 @@ export function useCollectionDocumentEditor<C extends ContentCollection>({
     if (isNew) return;
     try {
       const updated = await mutations.archive.mutateAsync(id);
+      serverUpdatedAtRef.current = updated.updatedAt;
       setServerUpdatedAt(updated.updatedAt);
     } catch (error) {
       handleError(error);
@@ -244,6 +348,7 @@ export function useCollectionDocumentEditor<C extends ContentCollection>({
     if (isNew) return;
     try {
       const updated = await mutations.restore.mutateAsync(id);
+      serverUpdatedAtRef.current = updated.updatedAt;
       setServerUpdatedAt(updated.updatedAt);
     } catch (error) {
       handleError(error);
@@ -254,6 +359,7 @@ export function useCollectionDocumentEditor<C extends ContentCollection>({
     if (isNew) return;
     try {
       await mutations.remove.mutateAsync(id);
+      isDirtyRef.current = false;
       setIsDirty(false);
       onDeleted();
     } catch (error) {
@@ -266,6 +372,9 @@ export function useCollectionDocumentEditor<C extends ContentCollection>({
       if (isNew) return;
       try {
         const updated = await mutations.revert.mutateAsync({ id, payload: { revision } });
+        draftRef.current = updated.draft;
+        serverUpdatedAtRef.current = updated.updatedAt;
+        isDirtyRef.current = false;
         setDraft(updated.draft);
         setServerUpdatedAt(updated.updatedAt);
         setIsDirty(false);
@@ -318,19 +427,22 @@ export function useSingletonDocumentEditor<K extends SingletonKey>(key: K) {
   const [isDirty, setIsDirty] = useState(false);
   const [lastError, setLastError] = useState<ClassifiedApiError | null>(null);
 
+  const draftRef = useRef<SingletonMap[K]>(draft);
+  const serverUpdatedAtRef = useRef<string | null>(null);
+  const isDirtyRef = useRef<boolean>(false);
+  const autoSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   useEffect(() => {
-    if (docQuery.data && docQuery.data.updatedAt !== serverUpdatedAt) {
-      setDraft(docQuery.data.draft);
+    if (docQuery.data && docQuery.data.updatedAt !== serverUpdatedAtRef.current) {
+      serverUpdatedAtRef.current = docQuery.data.updatedAt;
       setServerUpdatedAt(docQuery.data.updatedAt);
-      setIsDirty(false);
+      if (!isDirtyRef.current) {
+        draftRef.current = docQuery.data.draft;
+        setDraft(docQuery.data.draft);
+      }
       setLastError(null);
     }
-  }, [docQuery.data, serverUpdatedAt]);
-
-  const updateField = useCallback((updater: (prev: SingletonMap[K]) => SingletonMap[K]) => {
-    setDraft((prev) => updater(prev));
-    setIsDirty(true);
-  }, []);
+  }, [docQuery.data]);
 
   const publishReadiness = useMemo(() => checkSingletonPublishReadiness(key, draft), [key, draft]);
 
@@ -348,6 +460,9 @@ export function useSingletonDocumentEditor<K extends SingletonKey>(key: K) {
               text: 'Reload Server Copy',
               style: 'destructive',
               onPress: () => {
+                isDirtyRef.current = false;
+                serverUpdatedAtRef.current = null;
+                setIsDirty(false);
                 setServerUpdatedAt(null);
                 void docQuery.refetch();
               },
@@ -361,14 +476,45 @@ export function useSingletonDocumentEditor<K extends SingletonKey>(key: K) {
     [docQuery],
   );
 
+  const updateDraftWithConflictRetry = useCallback(
+    async (nextDraft: SingletonMap[K]) => {
+      let expectedUpdatedAt = serverUpdatedAtRef.current;
+      if (!expectedUpdatedAt) {
+        const latest = await api.singleton(key).get();
+        expectedUpdatedAt = latest.updatedAt;
+        serverUpdatedAtRef.current = expectedUpdatedAt;
+      }
+      try {
+        return await mutations.updateDraft.mutateAsync({
+          draft: nextDraft,
+          expectedUpdatedAt,
+        });
+      } catch (error) {
+        if (classifyApiError(error).isConflict) {
+          const latest = await api.singleton(key).get();
+          serverUpdatedAtRef.current = latest.updatedAt;
+          return await mutations.updateDraft.mutateAsync({
+            draft: nextDraft,
+            expectedUpdatedAt: latest.updatedAt,
+          });
+        }
+        throw error;
+      }
+    },
+    [api, key, mutations.updateDraft],
+  );
+
   const saveDraft = useCallback(async () => {
-    if (!serverUpdatedAt) return null;
+    if (autoSyncTimerRef.current) {
+      clearTimeout(autoSyncTimerRef.current);
+      autoSyncTimerRef.current = null;
+    }
     setLastError(null);
     try {
-      const updated = await mutations.updateDraft.mutateAsync({
-        draft,
-        expectedUpdatedAt: serverUpdatedAt,
-      });
+      const updated = await updateDraftWithConflictRetry(draftRef.current);
+      draftRef.current = updated.draft;
+      serverUpdatedAtRef.current = updated.updatedAt;
+      isDirtyRef.current = false;
       setDraft(updated.draft);
       setServerUpdatedAt(updated.updatedAt);
       setIsDirty(false);
@@ -377,50 +523,103 @@ export function useSingletonDocumentEditor<K extends SingletonKey>(key: K) {
       handleError(error);
       return null;
     }
-  }, [serverUpdatedAt, mutations.updateDraft, draft, handleError]);
+  }, [updateDraftWithConflictRetry, handleError]);
 
   const publish = useCallback(
-    async (note: string | null) => {
-      if (!serverUpdatedAt) return;
+    async (note: string | null, options?: { silent?: boolean }) => {
+      if (autoSyncTimerRef.current) {
+        clearTimeout(autoSyncTimerRef.current);
+        autoSyncTimerRef.current = null;
+      }
       setLastError(null);
       try {
-        let currentUpdatedAt = serverUpdatedAt;
-        if (isDirty) {
-          const saved = await mutations.updateDraft.mutateAsync({
-            draft,
-            expectedUpdatedAt: serverUpdatedAt,
-          });
+        let currentUpdatedAt = serverUpdatedAtRef.current;
+        if (isDirtyRef.current || !currentUpdatedAt) {
+          const saved = await updateDraftWithConflictRetry(draftRef.current);
           currentUpdatedAt = saved.updatedAt;
+          draftRef.current = saved.draft;
+          serverUpdatedAtRef.current = saved.updatedAt;
+          isDirtyRef.current = false;
           setDraft(saved.draft);
           setServerUpdatedAt(saved.updatedAt);
           setIsDirty(false);
         }
-        const result = await mutations.publish.mutateAsync({
-          expectedUpdatedAt: currentUpdatedAt,
-          note,
-        });
+        if (!currentUpdatedAt) return;
+        let result;
+        try {
+          result = await mutations.publish.mutateAsync({
+            expectedUpdatedAt: currentUpdatedAt,
+            note,
+          });
+        } catch (pubErr) {
+          if (classifyApiError(pubErr).isConflict) {
+            const saved = await updateDraftWithConflictRetry(draftRef.current);
+            result = await mutations.publish.mutateAsync({
+              expectedUpdatedAt: saved.updatedAt,
+              note,
+            });
+          } else {
+            throw pubErr;
+          }
+        }
+        draftRef.current = result.document.draft;
+        serverUpdatedAtRef.current = result.document.updatedAt;
+        isDirtyRef.current = false;
         setDraft(result.document.draft);
         setServerUpdatedAt(result.document.updatedAt);
         setIsDirty(false);
-        Alert.alert(
-          result.revalidated ? 'Published Live' : 'Published (Cache Notice)',
-          `Revision #${result.revision} saved.`,
-        );
+        if (!options?.silent) {
+          Alert.alert(
+            result.revalidated ? 'Published Live' : 'Published (Cache Notice)',
+            `Revision #${result.revision} saved.`,
+          );
+        }
       } catch (error) {
-        handleError(error);
+        if (!options?.silent) {
+          handleError(error);
+        }
       }
     },
-    [serverUpdatedAt, isDirty, mutations.updateDraft, mutations.publish, draft, handleError],
+    [updateDraftWithConflictRetry, mutations.publish, handleError],
+  );
+
+  const updateField = useCallback(
+    (updater: (prev: SingletonMap[K]) => SingletonMap[K]) => {
+      const prev = draftRef.current;
+      const next = updater(prev);
+      const prevSig = extractMediaSignature(prev);
+      const nextSig = extractMediaSignature(next);
+      draftRef.current = next;
+      isDirtyRef.current = true;
+      setDraft(next);
+      setIsDirty(true);
+
+      if (prevSig !== nextSig) {
+        if (autoSyncTimerRef.current) {
+          clearTimeout(autoSyncTimerRef.current);
+        }
+        autoSyncTimerRef.current = setTimeout(() => {
+          autoSyncTimerRef.current = null;
+          const readiness = checkSingletonPublishReadiness(key, draftRef.current);
+          if (readiness.ready) {
+            void publish('Updated studio media asset', { silent: true });
+          } else {
+            void saveDraft();
+          }
+        }, 180);
+      }
+    },
+    [key, publish, saveDraft],
   );
 
   const previewPath = useCallback(
     async (targetPath: string) => {
       try {
-        if (isDirty && serverUpdatedAt) {
-          const saved = await mutations.updateDraft.mutateAsync({
-            draft,
-            expectedUpdatedAt: serverUpdatedAt,
-          });
+        if (isDirtyRef.current) {
+          const saved = await updateDraftWithConflictRetry(draftRef.current);
+          draftRef.current = saved.draft;
+          serverUpdatedAtRef.current = saved.updatedAt;
+          isDirtyRef.current = false;
           setDraft(saved.draft);
           setServerUpdatedAt(saved.updatedAt);
           setIsDirty(false);
@@ -430,13 +629,16 @@ export function useSingletonDocumentEditor<K extends SingletonKey>(key: K) {
         handleError(error);
       }
     },
-    [isDirty, serverUpdatedAt, mutations.updateDraft, draft, api, handleError],
+    [updateDraftWithConflictRetry, api, handleError],
   );
 
   const revertToRevision = useCallback(
     async (revision: number) => {
       try {
         const updated = await mutations.revert.mutateAsync({ revision });
+        draftRef.current = updated.draft;
+        serverUpdatedAtRef.current = updated.updatedAt;
+        isDirtyRef.current = false;
         setDraft(updated.draft);
         setServerUpdatedAt(updated.updatedAt);
         setIsDirty(false);

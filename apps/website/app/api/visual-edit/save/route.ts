@@ -60,6 +60,43 @@ function setDeepProperty(obj: any, path: string[], value: any): void {
   current[lastKey] = value;
 }
 
+const IMAGE_REF_FIELDS = new Set([
+  'profile.portrait',
+  'settings.hero.artwork',
+  'website_settings.hero.artwork',
+  'hero.artwork',
+  'settings.seo.ogImage',
+  'website_settings.seo.ogImage',
+  'seo.ogImage',
+]);
+
+function normalizeToImageRef(val: any, fallbackAlt = 'Studio Visual Asset'): any {
+  if (val === null || val === '') return null;
+  if (typeof val === 'string') {
+    return {
+      mediaId: `visual-${Date.now().toString(36)}`,
+      url: val,
+      thumbUrl: val,
+      width: 1200,
+      height: 1200,
+      alt: fallbackAlt,
+      blurDataUrl: null,
+    };
+  }
+  if (typeof val === 'object' && typeof val.url === 'string') {
+    return {
+      mediaId: val.mediaId || val.id || `visual-${Date.now().toString(36)}`,
+      url: val.url,
+      thumbUrl: val.thumbUrl ?? val.displayUrl ?? val.url,
+      width: typeof val.width === 'number' && val.width > 0 ? val.width : 1200,
+      height: typeof val.height === 'number' && val.height > 0 ? val.height : 1200,
+      alt: typeof val.alt === 'string' && val.alt.trim().length > 0 ? val.alt : fallbackAlt,
+      blurDataUrl: val.blurDataUrl ?? null,
+    };
+  }
+  return val;
+}
+
 export async function POST(req: NextRequest) {
   try {
     if (!isAuthenticatedVisualEditRequest(req)) {
@@ -80,7 +117,15 @@ export async function POST(req: NextRequest) {
     }
 
     const groupedUpdates: Record<string, Record<string, any>> = {};
-    for (const [fieldPath, val] of Object.entries(updates)) {
+    for (const [fieldPath, rawVal] of Object.entries(updates)) {
+      const val = IMAGE_REF_FIELDS.has(fieldPath)
+        ? normalizeToImageRef(
+            rawVal,
+            fieldPath === 'profile.portrait'
+              ? 'Arpan Singh — Studio Portrait'
+              : 'Portfolio Visual Asset',
+          )
+        : rawVal;
       const parts = fieldPath.split('.');
       let rootKey = parts[0]!;
       let subPath = parts.slice(1);

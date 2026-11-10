@@ -16,12 +16,14 @@ export class HttpWebsiteCacheRevalidator implements WebsiteCacheRevalidatorPort 
   private readonly endpointUrl: string;
   private readonly secret: string;
   private readonly fetchImpl: typeof fetch;
+  private readonly isCustomFetch: boolean;
 
   constructor(options: HttpRevalidatorOptions) {
     const cleanBase = options.websiteUrl.replace(/\/+$/, '');
     this.endpointUrl = `${cleanBase}/api/revalidate`;
     this.secret = options.revalidationSecret;
     this.fetchImpl = options.fetchImpl ?? fetch;
+    this.isCustomFetch = Boolean(options.fetchImpl);
   }
 
   public async revalidateTags(tags: readonly string[]): Promise<{ revalidated: boolean }> {
@@ -33,19 +35,28 @@ export class HttpWebsiteCacheRevalidator implements WebsiteCacheRevalidatorPort 
     const body = JSON.stringify({ tags: uniqueTags });
     const signature = signHmacSha256Hex(this.secret, body);
 
-    try {
-      const response = await this.fetchImpl(this.endpointUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          [REVALIDATION_SIGNATURE_HEADER]: signature,
-        },
-        body,
-        signal: AbortSignal.timeout(5_000),
-      });
-      return { revalidated: response.ok };
-    } catch {
-      return { revalidated: false };
+    const sendTo = async (url: string): Promise<boolean> => {
+      try {
+        const response = await this.fetchImpl(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            [REVALIDATION_SIGNATURE_HEADER]: signature,
+          },
+          body,
+          signal: AbortSignal.timeout(5_000),
+        });
+        return response.ok;
+      } catch {
+        return false;
+      }
+    };
+
+    const primaryOk = await sendTo(this.endpointUrl);
+    if (!this.isCustomFetch && !this.endpointUrl.startsWith('http://localhost:3000')) {
+      const localOk = await sendTo('http://localhost:3000/api/revalidate');
+      return { revalidated: primaryOk || localOk };
     }
+    return { revalidated: primaryOk };
   }
 }

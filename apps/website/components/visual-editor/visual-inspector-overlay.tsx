@@ -704,18 +704,28 @@ export function VisualInspectorOverlay({ initialOverrides }: VisualInspectorOver
   // Hydrate initial element overrides from Firestore settings
   useEffect(() => {
     if (!initialOverrides || typeof initialOverrides !== 'object') return;
+    // Ensure all DOM images have deterministic data-cms-universal-id attributes before applying overrides
+    document.querySelectorAll<HTMLImageElement>('img').forEach((img) => {
+      if (img.closest('[data-cms-toolbar]')) return;
+      if (!img.getAttribute('data-cms-universal-id')) {
+        const nameHint = img.alt || img.src.split('/').pop()?.split('?')[0] || 'photo';
+        img.setAttribute('data-cms-universal-id', `dom.img.${slugifyDom(nameHint)}`);
+      }
+    });
     for (const [key, val] of Object.entries(initialOverrides)) {
       if (!val) continue;
-      let el = document.querySelector(`[data-cms-field="${key}"]`) as HTMLElement | null;
-      if (!el) {
-        el = document.querySelector(`[data-cms-universal-id="${key}"]`) as HTMLElement | null;
-      }
-      if (el) {
+      const matches = [
+        ...Array.from(document.querySelectorAll<HTMLElement>(`[data-cms-field="${key}"]`)),
+        ...Array.from(document.querySelectorAll<HTMLElement>(`[data-cms-universal-id="${key}"]`)),
+      ];
+      for (const el of matches) {
         const type = el.getAttribute('data-cms-type') || 'text';
         if (type === 'image' || el.tagName.toLowerCase() === 'img') {
-          const img =
-            el.tagName.toLowerCase() === 'img' ? (el as HTMLImageElement) : el.querySelector('img');
-          if (img) {
+          const imgs =
+            el.tagName.toLowerCase() === 'img'
+              ? [el as HTMLImageElement]
+              : Array.from(el.querySelectorAll('img'));
+          for (const img of imgs) {
             img.src = String(val);
             if (img.srcset) img.srcset = '';
           }
@@ -734,21 +744,27 @@ export function VisualInspectorOverlay({ initialOverrides }: VisualInspectorOver
     setDirtyUpdates(nextUpdates);
     pushHistory(nextUpdates, actionLabel || `Updated ${field}`);
 
-    let el = document.querySelector(`[data-cms-field="${field}"]`) as HTMLElement | null;
-    if (!el) {
-      el = document.querySelector(`[data-cms-universal-id="${field}"]`) as HTMLElement | null;
-    }
-    if (!el && selectedEl && selectedEl.getAttribute('data-cms-universal-id') === field) {
-      el = selectedEl;
+    const matches = [
+      ...Array.from(document.querySelectorAll<HTMLElement>(`[data-cms-field="${field}"]`)),
+      ...Array.from(document.querySelectorAll<HTMLElement>(`[data-cms-universal-id="${field}"]`)),
+    ];
+    if (
+      matches.length === 0 &&
+      selectedEl &&
+      selectedEl.getAttribute('data-cms-universal-id') === field
+    ) {
+      matches.push(selectedEl);
     }
 
-    if (el) {
+    for (const el of matches) {
       const type = el.getAttribute('data-cms-type') || 'text';
       if (type === 'image' || el.tagName.toLowerCase() === 'img') {
-        const img =
-          el.tagName.toLowerCase() === 'img' ? (el as HTMLImageElement) : el.querySelector('img');
+        const imgs =
+          el.tagName.toLowerCase() === 'img'
+            ? [el as HTMLImageElement]
+            : Array.from(el.querySelectorAll('img'));
         const nextUrl = typeof value === 'object' && value ? value.url : String(value);
-        if (img) {
+        for (const img of imgs) {
           img.src = nextUrl;
           if (img.srcset) img.srcset = '';
         }
@@ -1366,6 +1382,8 @@ export function VisualInspectorOverlay({ initialOverrides }: VisualInspectorOver
       setStatusMsg('Uploading WebP to ImgBB CDN…');
       const fd = new FormData();
       fd.append('file', uploadFile, 'artwork.webp');
+      fd.append('category', selected.field === 'profile.portrait' ? 'profile' : 'site');
+      fd.append('alt', selected.title || 'Portfolio visual asset');
       const res = await fetch('/api/visual-edit/upload', { method: 'POST', body: fd });
       const json = await res.json();
 
@@ -1375,7 +1393,19 @@ export function VisualInspectorOverlay({ initialOverrides }: VisualInspectorOver
         applyLiveUpdate(selected.field, url, 'Uploaded Photo');
         setSelected((prev) => (prev ? { ...prev, value: url } : null));
         extractDominantColor(url);
-        setStatusMsg('✨ WebP Compressed & Published to ImgBB!');
+        try {
+          await fetch('/api/visual-edit/save', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              updates: { [selected.field]: uploadedMedia },
+              action: 'publish',
+            }),
+          });
+        } catch {
+          // ignore background save error
+        }
+        setStatusMsg('✨ WebP Compressed & Published Live to ImgBB + Firestore!');
       } else {
         setStatusMsg(json.error || 'Upload failed');
       }

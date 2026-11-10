@@ -15,6 +15,7 @@ export interface PreparedLocalImage {
   mimeType: string;
   width: number;
   height: number;
+  base64?: string | undefined;
 }
 
 export async function pickDeviceImage(
@@ -29,6 +30,7 @@ export async function pickDeviceImage(
       mediaTypes: ['images'],
       quality: 1,
       exif: true,
+      base64: true,
     });
     if (result.canceled || !result.assets[0]) {
       return null;
@@ -44,6 +46,7 @@ export async function pickDeviceImage(
     mediaTypes: ['images'],
     quality: 1,
     exif: true,
+    base64: true,
     allowsMultipleSelection: false,
   });
   if (result.canceled || !result.assets[0]) {
@@ -68,6 +71,7 @@ export async function prepareImageForUpload(
       mimeType: 'image/gif',
       width: asset.width,
       height: asset.height,
+      base64: asset.base64 ?? undefined,
     };
   }
 
@@ -91,6 +95,7 @@ export async function prepareImageForUpload(
       const saved = await rendered.saveAsync({
         compress: preservePng ? 1 : 0.86,
         format,
+        base64: true,
       });
       const baseName = (asset.fileName ?? `studio-${Date.now()}`).replace(/\.[^.]+$/, '');
       return {
@@ -99,6 +104,7 @@ export async function prepareImageForUpload(
         mimeType: outputMime,
         width: saved.width,
         height: saved.height,
+        base64: saved.base64 ?? asset.base64 ?? undefined,
       };
     } finally {
       rendered.release();
@@ -121,6 +127,23 @@ export async function uploadPreparedMedia(
     type: prepared.mimeType,
   } as unknown as Blob);
   formData.append('meta', JSON.stringify(meta));
+  if (prepared.base64) {
+    (
+      formData as unknown as {
+        __studioJsonUpload?: {
+          fileBase64: string;
+          filename: string;
+          mimeType: string;
+          meta: MediaUploadMeta;
+        };
+      }
+    ).__studioJsonUpload = {
+      fileBase64: prepared.base64,
+      filename: prepared.filename,
+      mimeType: prepared.mimeType,
+      meta,
+    };
+  }
   return api.media.upload(formData);
 }
 

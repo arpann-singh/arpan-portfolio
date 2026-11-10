@@ -32,9 +32,15 @@ import {
   Upload,
   X,
 } from 'lucide-react-native';
+import { useAdminRuntime } from '@/hooks/use-api-client';
 import { useCmsTheme } from '@/hooks/use-cms-theme';
 import { useSingletonDocumentEditor } from '@/hooks/use-document-editor';
-import { parseHexColor, THEME_PRESETS } from '@/services/contracts';
+import { parseHexColor, THEME_PRESETS, type MediaAsset } from '@/services/contracts';
+import {
+  mediaAssetToImageRef,
+  prepareImageForUpload,
+  uploadPreparedMedia,
+} from '@/services/media-upload';
 import {
   BodyText,
   Chip,
@@ -621,6 +627,7 @@ const QUICK_INSPECT_TARGETS: readonly InspectTarget[] = [
 ];
 
 export default function VisualStudioInspectorScreen(): React.JSX.Element {
+  const { api } = useAdminRuntime();
   const { colors, chrome, md, radius, shape, space, type } = useCmsTheme();
 
   const [device, setDevice] = useState<DeviceMode>('desktop');
@@ -635,6 +642,7 @@ export default function VisualStudioInspectorScreen(): React.JSX.Element {
   const [iframeKey, setIframeKey] = useState(0);
 
   const iframeRef = useRef<any>(null);
+  const lastUploadedAssetRef = useRef<MediaAsset | null>(null);
 
   const websiteUrl =
     process.env.EXPO_PUBLIC_WEBSITE_URL ?? 'http://localhost:3000';
@@ -824,6 +832,7 @@ export default function VisualStudioInspectorScreen(): React.JSX.Element {
   const handleUploadImage = async () => {
     try {
       setIsUploading(true);
+      setSaveStatus(null);
       const pickerResult = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         allowsEditing: true,
@@ -837,8 +846,56 @@ export default function VisualStudioInspectorScreen(): React.JSX.Element {
       }
 
       const asset = pickerResult.assets[0];
+      const targetField = selectedEl?.field ?? 'profile.portrait';
+      const isProfileTarget = targetField === 'profile.portrait';
 
-      // Try website upload API endpoint first if base64 is present
+      // Primary path: upload directly via the authenticated E2EE Admin API -> ImgBB + Firestore
+      try {
+        const prepared = await prepareImageForUpload(asset);
+        const uploadedAsset = await uploadPreparedMedia(api, prepared, {
+          alt: selectedEl?.title || (isProfileTarget ? 'Studio Portrait' : 'Hero Artwork'),
+          caption: null,
+          category: isProfileTarget ? 'profile' : 'site',
+          tags: ['inspector'],
+          replaceMediaId: isProfileTarget
+            ? (profileEditor.draft.portrait?.mediaId ?? null)
+            : (settingsEditor.draft.hero.artwork?.mediaId ?? null),
+        });
+
+        lastUploadedAssetRef.current = uploadedAsset;
+        const remoteUrl = uploadedAsset.displayUrl;
+        setEditValue(remoteUrl);
+        if (selectedEl) {
+          sendUpdateToIframe(selectedEl.field, remoteUrl);
+          const imageRef = mediaAssetToImageRef(uploadedAsset);
+          if (isProfileTarget) {
+            profileEditor.updateField((prev) => ({
+              ...prev,
+              portrait: imageRef,
+            }));
+            await profileEditor.publish(`Visual Studio: Updated ${selectedEl.title}`);
+          } else if (
+            targetField === 'hero.artwork' ||
+            targetField === 'settings.hero.artwork'
+          ) {
+            settingsEditor.updateField((prev) => ({
+              ...prev,
+              hero: {
+                ...prev.hero,
+                artwork: imageRef,
+              },
+            }));
+            await settingsEditor.publish(`Visual Studio: Updated ${selectedEl.title}`);
+          }
+          setSaveStatus(
+            `✅ Uploaded to ImgBB and published "${selectedEl.title}" live to Firestore!`,
+          );
+        }
+        return;
+      } catch {
+        // Fallback to website visual-edit upload route if needed
+      }
+
       if (asset.base64) {
         try {
           const res = await fetch(`${websiteUrl}/api/visual-edit/upload`, {
@@ -847,30 +904,32 @@ export default function VisualStudioInspectorScreen(): React.JSX.Element {
             body: JSON.stringify({
               base64: asset.base64,
               name: asset.fileName ?? 'visual-upload.jpg',
+              category: isProfileTarget ? 'profile' : 'site',
+              alt: selectedEl?.title || 'Studio Image',
             }),
           });
 
           if (res.ok) {
             const data = await res.json();
             if (data.url) {
+              if (data.asset) {
+                lastUploadedAssetRef.current = data.asset as MediaAsset;
+              }
               setEditValue(data.url);
               if (selectedEl) {
                 sendUpdateToIframe(selectedEl.field, data.url);
               }
-              setIsUploading(false);
               return;
             }
           }
         } catch {
-          // fallback to asset uri
+          // ignore
         }
       }
 
-      // Fallback to local asset URI
-      setEditValue(asset.uri);
-      if (selectedEl) {
-        sendUpdateToIframe(selectedEl.field, asset.uri);
-      }
+      setSaveStatus(
+        'Upload failed: Could not reach the studio ImgBB API. Check backend connection in Diagnostics.',
+      );
     } catch (err: any) {
       setSaveStatus(`Upload Error: ${err.message ?? 'Unknown'}`);
     } finally {
@@ -906,16 +965,20 @@ export default function VisualStudioInspectorScreen(): React.JSX.Element {
                 : { label: editValue, route: '/about' };
             }
             if (cleanField === 'hero.artwork') {
-              nextHero.artwork = editValue.trim()
-                ? {
-                    mediaId: 'med_hero_artwork',
-                    url: editValue.trim(),
-                    thumbUrl: editValue.trim(),
-                    width: 1600,
-                    height: 1200,
-                    alt: 'Hero Artwork',
-                    blurDataUrl: null,
-                  }
+              const trimmedUrl = editValue.trim();
+              const uploaded = lastUploadedAssetRef.current;
+              nextHero.artwork = trimmedUrl
+                ? uploaded && uploaded.displayUrl === trimmedUrl
+                  ? mediaAssetToImageRef(uploaded)
+                  : {
+                      mediaId: prev.hero.artwork?.mediaId ?? 'med_hero_artwork',
+                      url: trimmedUrl,
+                      thumbUrl: trimmedUrl,
+                      width: prev.hero.artwork?.width ?? 1600,
+                      height: prev.hero.artwork?.height ?? 1200,
+                      alt: 'Hero Artwork',
+                      blurDataUrl: null,
+                    }
                 : null;
             }
             if (cleanField === 'hero.dateStamp') nextHero.dateStamp = editValue;
@@ -972,16 +1035,20 @@ export default function VisualStudioInspectorScreen(): React.JSX.Element {
           if (field === 'profile.publicEmail') nextProfile.publicEmail = editValue.trim() || null;
           if (field === 'profile.resumeUrl') nextProfile.resumeUrl = editValue.trim() || null;
           if (field === 'profile.portrait') {
-            nextProfile.portrait = editValue.trim()
-              ? {
-                  mediaId: prev.portrait?.mediaId ?? 'med_portrait',
-                  url: editValue.trim(),
-                  thumbUrl: editValue.trim(),
-                  width: prev.portrait?.width ?? 1200,
-                  height: prev.portrait?.height ?? 1600,
-                  alt: `${nextProfile.displayName} Portrait`,
-                  blurDataUrl: null,
-                }
+            const trimmedUrl = editValue.trim();
+            const uploaded = lastUploadedAssetRef.current;
+            nextProfile.portrait = trimmedUrl
+              ? uploaded && uploaded.displayUrl === trimmedUrl
+                ? mediaAssetToImageRef(uploaded)
+                : {
+                    mediaId: prev.portrait?.mediaId ?? 'med_portrait',
+                    url: trimmedUrl,
+                    thumbUrl: trimmedUrl,
+                    width: prev.portrait?.width ?? 1200,
+                    height: prev.portrait?.height ?? 1600,
+                    alt: `${nextProfile.displayName} Portrait`,
+                    blurDataUrl: null,
+                  }
               : null;
           }
           return nextProfile;

@@ -173,15 +173,19 @@ export async function propagateMediaReplacement(
     if (!doc) {
       continue;
     }
-    const { next, replaced } = replaceImageRefInValue(doc.draft, oldMediaId, newAsset);
-    if (replaced) {
+    const draftRes = replaceImageRefInValue(doc.draft, oldMediaId, newAsset);
+    const pubRes = doc.published
+      ? replaceImageRefInValue(doc.published, oldMediaId, newAsset)
+      : { next: null, replaced: false };
+    if (draftRes.replaced || pubRes.replaced) {
+      const nextPublished = pubRes.replaced ? pubRes.next : doc.published;
       await repo.saveSingleton(
         key,
         {
           ...doc,
-          draft: next,
-          hasUnpublishedChanges:
-            doc.published === null || JSON.stringify(next) !== JSON.stringify(doc.published),
+          draft: draftRes.next,
+          published: nextPublished,
+          hasUnpublishedChanges: true,
           updatedAt: isoNow,
           updatedBy: actorId,
         },
@@ -193,15 +197,19 @@ export async function propagateMediaReplacement(
   for (const collection of CONTENT_COLLECTIONS) {
     const docs = await repo.listDocuments(collection);
     for (const doc of docs) {
-      const { next, replaced } = replaceImageRefInValue(doc.draft, oldMediaId, newAsset);
-      if (replaced) {
+      const draftRes = replaceImageRefInValue(doc.draft, oldMediaId, newAsset);
+      const pubRes = doc.published
+        ? replaceImageRefInValue(doc.published, oldMediaId, newAsset)
+        : { next: null, replaced: false };
+      if (draftRes.replaced || pubRes.replaced) {
+        const nextPublished = pubRes.replaced ? pubRes.next : doc.published;
         await repo.saveDocument(
           collection,
           {
             ...doc,
-            draft: next,
-            hasUnpublishedChanges:
-              doc.published === null || JSON.stringify(next) !== JSON.stringify(doc.published),
+            draft: draftRes.next,
+            published: nextPublished,
+            hasUnpublishedChanges: true,
             updatedAt: isoNow,
             updatedBy: actorId,
           },

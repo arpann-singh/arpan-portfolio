@@ -453,25 +453,47 @@ export function createMockAdminApiClient(): AdminApiClient {
       },
 
       async upload(formData: FormData): Promise<MediaAsset> {
+        const jsonUpload = (
+          formData as unknown as {
+            __studioJsonUpload?: {
+              fileBase64?: string;
+              filename?: string;
+              mimeType?: string;
+              meta?: {
+                alt?: string;
+                caption?: string | null;
+                category?: MediaAsset['category'];
+                tags?: string[];
+              };
+            };
+          }
+        )?.__studioJsonUpload;
+        const filePart = (formData as unknown as { _parts?: [string, any][] })?._parts?.find(
+          (p) => p[0] === 'file',
+        )?.[1];
+        const resolvedUrl =
+          typeof filePart?.uri === 'string' && filePart.uri.startsWith('http')
+            ? filePart.uri
+            : jsonUpload?.fileBase64
+              ? `data:${jsonUpload.mimeType ?? 'image/jpeg'};base64,${jsonUpload.fileBase64}`
+              : 'https://i.ibb.co/d0Fc41gj/creator-portrait.jpg';
         const item: MediaAsset = {
           id: `media-${Date.now().toString(36)}`,
           provider: 'imgbb',
           providerAssetId: `f-${Date.now().toString(36)}`,
-          url: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1200&q=80',
-          displayUrl:
-            'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1200&q=80',
-          thumbUrl:
-            'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=300&q=80',
+          url: resolvedUrl,
+          displayUrl: resolvedUrl,
+          thumbUrl: resolvedUrl,
           mediumUrl: null,
           width: 1200,
           height: 800,
           sizeBytes: 180000,
           mimeType: 'image/jpeg',
-          originalFilename: 'uploaded-artwork.jpg',
-          alt: 'Portfolio visual asset',
-          caption: 'Uploaded Artwork',
-          tags: ['portfolio'],
-          category: 'project',
+          originalFilename: jsonUpload?.filename ?? filePart?.name ?? 'uploaded-artwork.jpg',
+          alt: jsonUpload?.meta?.alt ?? 'Portfolio visual asset',
+          caption: jsonUpload?.meta?.caption ?? 'Uploaded Artwork',
+          tags: jsonUpload?.meta?.tags ?? ['portfolio'],
+          category: jsonUpload?.meta?.category ?? 'project',
           usage: [],
           replacedBy: null,
           createdAt: createTimestamp(),

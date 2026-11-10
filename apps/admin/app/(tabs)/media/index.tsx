@@ -82,7 +82,11 @@ export default function MediaLibraryScreen(): React.JSX.Element {
         return;
       }
       const prepared = await prepareImageForUpload(picked);
-      setUploadAlt(replaceAsset?.alt ?? '');
+      const fallbackAlt =
+        replaceAsset?.alt?.trim() ||
+        prepared.filename.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim() ||
+        'Studio media asset';
+      setUploadAlt(fallbackAlt);
       setUploadCaption(replaceAsset?.caption ?? '');
       setUploadCategory(
         replaceAsset?.category ?? (categoryFilter === 'all' ? 'project' : categoryFilter),
@@ -99,15 +103,16 @@ export default function MediaLibraryScreen(): React.JSX.Element {
 
   const confirmUpload = async () => {
     if (!pendingUpload) return;
-    if (!uploadAlt.trim()) {
-      Alert.alert('Alt Text Required', 'Provide accessible alt text before uploading.');
-      return;
-    }
+    const cleanAlt =
+      uploadAlt.trim() ||
+      pendingUpload.replaceAsset?.alt?.trim() ||
+      pendingUpload.prepared.filename.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim() ||
+      'Studio media asset';
     try {
       const uploaded = await mutations.upload.mutateAsync({
         prepared: pendingUpload.prepared,
         meta: {
-          alt: uploadAlt.trim(),
+          alt: cleanAlt,
           caption: uploadCaption.trim() || null,
           category: uploadCategory,
           tags: uploadTags,

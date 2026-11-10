@@ -411,6 +411,35 @@ export function createPortfolioHttpHandler(
 
           if (segments[2] === 'upload' && segments.length === 3 && method === 'POST') {
             const admin = await authenticateAdmin(request, 'editor');
+            const reqContentType = request.headers.get('content-type') ?? '';
+
+            if (reqContentType.includes('application/json')) {
+              const jsonPayload = (await readJsonBody(request)) as {
+                fileBase64?: unknown;
+                filename?: unknown;
+                meta?: unknown;
+              };
+              if (typeof jsonPayload?.fileBase64 !== 'string' || !jsonPayload.fileBase64) {
+                throw Errors.badRequest('Missing "fileBase64" string in JSON media upload.');
+              }
+              const cleanBase64 = jsonPayload.fileBase64.replace(
+                /^data:image\/[a-zA-Z0-9.+-]+;base64,/,
+                '',
+              );
+              const bytes = new Uint8Array(Buffer.from(cleanBase64, 'base64'));
+              const filename =
+                typeof jsonPayload.filename === 'string' && jsonPayload.filename.trim().length > 0
+                  ? jsonPayload.filename.trim()
+                  : 'upload.jpg';
+              const asset = await service.uploadAdminMedia(
+                bytes,
+                filename,
+                jsonPayload.meta,
+                admin,
+              );
+              return jsonSuccess(asset, requestId, corsHeaders, 201);
+            }
+
             let formData: FormData;
             try {
               formData = await request.formData();
@@ -419,10 +448,8 @@ export function createPortfolioHttpHandler(
             }
 
             const fileField = formData.get('file');
+            const base64Field = formData.get('fileBase64');
             const metaField = formData.get('meta');
-            if (!(fileField instanceof Blob)) {
-              throw Errors.badRequest('Missing "file" binary field in multipart upload.');
-            }
             if (typeof metaField !== 'string') {
               throw Errors.badRequest('Missing "meta" JSON field in multipart upload.');
             }
@@ -434,9 +461,28 @@ export function createPortfolioHttpHandler(
               throw Errors.badRequest('Malformed JSON in "meta" upload field.');
             }
 
-            const filename =
-              'name' in fileField && typeof fileField.name === 'string' ? fileField.name : 'upload';
-            const bytes = new Uint8Array(await fileField.arrayBuffer());
+            let bytes: Uint8Array;
+            let filename = 'upload';
+            if (fileField instanceof Blob) {
+              filename =
+                'name' in fileField && typeof fileField.name === 'string'
+                  ? fileField.name
+                  : 'upload';
+              bytes = new Uint8Array(await fileField.arrayBuffer());
+            } else if (typeof base64Field === 'string' && base64Field.length > 0) {
+              const cleanBase64 = base64Field.replace(
+                /^data:image\/[a-zA-Z0-9.+-]+;base64,/,
+                '',
+              );
+              bytes = new Uint8Array(Buffer.from(cleanBase64, 'base64'));
+              const fnameField = formData.get('filename');
+              if (typeof fnameField === 'string' && fnameField.trim().length > 0) {
+                filename = fnameField.trim();
+              }
+            } else {
+              throw Errors.badRequest('Missing "file" binary field in multipart upload.');
+            }
+
             const asset = await service.uploadAdminMedia(bytes, filename, parsedMetaJson, admin);
             return jsonSuccess(asset, requestId, corsHeaders, 201);
           }

@@ -39,7 +39,10 @@ export function ImageGalleryField({
         return;
       }
       const prepared = await prepareImageForUpload(picked);
-      setAltDraft('');
+      const defaultAlt =
+        label.replace(/\s*\*.*/, '').replace(/\s*\(Optional\)/i, '').trim() ||
+        'Gallery frame';
+      setAltDraft(defaultAlt);
       setPendingLocal(prepared);
     } catch (error) {
       Alert.alert(
@@ -53,11 +56,10 @@ export function ImageGalleryField({
     if (!pendingLocal) {
       return;
     }
-    const cleanAlt = altDraft.trim();
-    if (!cleanAlt) {
-      Alert.alert('Alt Text Required', 'Describe the image before uploading to the studio.');
-      return;
-    }
+    const cleanAlt =
+      altDraft.trim() ||
+      label.replace(/\s*\*.*/, '').replace(/\s*\(Optional\)/i, '').trim() ||
+      'Gallery frame';
 
     try {
       const asset = await mediaMutations.upload.mutateAsync({

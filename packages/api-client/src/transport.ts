@@ -111,7 +111,18 @@ export function createHttpTransport(options: TransportOptions) {
     let requestBody: BodyInit | undefined;
     let serializedBodyText = '';
 
-    if (call.formData) {
+    const jsonUpload = (
+      call.formData as { __studioJsonUpload?: unknown } | undefined
+    )?.__studioJsonUpload;
+
+    if (jsonUpload !== undefined) {
+      headers['Content-Type'] = 'application/json';
+      const payloadToSerialize = useE2EE
+        ? encryptE2EEPayload(jsonUpload, channelKey)
+        : jsonUpload;
+      serializedBodyText = JSON.stringify(payloadToSerialize);
+      requestBody = serializedBodyText;
+    } else if (call.formData) {
       requestBody = call.formData;
     } else if (call.body !== undefined) {
       headers['Content-Type'] = 'application/json';

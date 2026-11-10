@@ -17,10 +17,19 @@ export async function POST(req: NextRequest) {
     const contentType = req.headers.get('content-type') || '';
     const forwardForm = new FormData();
 
+    let requestedCategory = 'site';
+    let requestedAlt = 'Portfolio visual asset';
+
     if (contentType.includes('application/json')) {
       const json = await req.json();
       const base64Data = json.base64;
       const fileName = json.name || 'upload.jpg';
+      if (typeof json.category === 'string' && json.category.trim()) {
+        requestedCategory = json.category.trim();
+      }
+      if (typeof json.alt === 'string' && json.alt.trim()) {
+        requestedAlt = json.alt.trim();
+      }
 
       if (!base64Data || typeof base64Data !== 'string') {
         return NextResponse.json({ ok: false, error: 'Missing base64 image data' }, { status: 400 });
@@ -33,6 +42,14 @@ export async function POST(req: NextRequest) {
     } else {
       const formData = await req.formData();
       const file = formData.get('file');
+      const catField = formData.get('category');
+      const altField = formData.get('alt');
+      if (typeof catField === 'string' && catField.trim()) {
+        requestedCategory = catField.trim();
+      }
+      if (typeof altField === 'string' && altField.trim()) {
+        requestedAlt = altField.trim();
+      }
 
       if (!file || !(file instanceof Blob)) {
         return NextResponse.json({ ok: false, error: 'No image file uploaded' }, { status: 400 });
@@ -44,9 +61,9 @@ export async function POST(req: NextRequest) {
     forwardForm.append(
       'meta',
       JSON.stringify({
-        alt: 'Portfolio visual asset',
+        alt: requestedAlt,
         caption: null,
-        category: 'site',
+        category: requestedCategory,
         tags: ['portfolio', 'studio'],
         replaceMediaId: null,
       }),

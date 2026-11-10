@@ -124,9 +124,14 @@ export function AdminRuntimeProvider({
   const queryClient = useQueryClient();
 
   const [customApiUrl, setCustomApiUrlState] = useState<string | null>(null);
-  const [activeApiUrl, setActiveApiUrl] = useState<string>(
-    env.EXPO_PUBLIC_API_BASE_URL.replace(/\/+$/, ''),
-  );
+  const initialPrimaryUrl = useMemo(() => {
+    const raw = env.EXPO_PUBLIC_API_BASE_URL.replace(/\/+$/, '');
+    if (raw.includes('localhost') || raw.includes('127.0.0.1')) {
+      return DEFAULT_LAN_API_URL;
+    }
+    return raw;
+  }, [env.EXPO_PUBLIC_API_BASE_URL]);
+  const [activeApiUrl, setActiveApiUrl] = useState<string>(initialPrimaryUrl);
   const [connectionStatus, setConnectionStatus] = useState<BackendConnectionStatus>('checking');
   const [lastLatencyMs, setLastLatencyMs] = useState<number | null>(null);
   const [lastCheckedAt, setLastCheckedAt] = useState<string | null>(null);
@@ -144,8 +149,8 @@ export function AdminRuntimeProvider({
       }
     };
     addUnique(customApiUrl);
-    addUnique(env.EXPO_PUBLIC_API_BASE_URL);
     addUnique(DEFAULT_LAN_API_URL);
+    addUnique(env.EXPO_PUBLIC_API_BASE_URL);
     return list;
   }, [customApiUrl, env.EXPO_PUBLIC_API_BASE_URL]);
 
@@ -200,9 +205,15 @@ export function AdminRuntimeProvider({
         if (!mounted) return;
         if (saved && saved.trim().length > 0) {
           const clean = saved.trim().replace(/\/+$/, '');
-          setCustomApiUrlState(clean);
-          activeApiUrlRef.current = clean;
-          setActiveApiUrl(clean);
+          if (clean.includes('localhost') || clean.includes('127.0.0.1')) {
+            void SecureStore.deleteItemAsync(CUSTOM_API_URL_KEY).catch(() => {});
+            activeApiUrlRef.current = DEFAULT_LAN_API_URL;
+            setActiveApiUrl(DEFAULT_LAN_API_URL);
+          } else {
+            setCustomApiUrlState(clean);
+            activeApiUrlRef.current = clean;
+            setActiveApiUrl(clean);
+          }
         }
       })
       .catch(() => {

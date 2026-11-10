@@ -42,7 +42,11 @@ export function ImageFieldPicker({
         return;
       }
       const prepared = await prepareImageForUpload(picked);
-      setAltDraft(value?.alt ?? '');
+      const fallbackAlt =
+        value?.alt?.trim() ||
+        label.replace(/\s*\*.*/, '').replace(/\s*\(Optional\)/i, '').trim() ||
+        'Studio visual asset';
+      setAltDraft(fallbackAlt);
       setCaptionDraft('');
       setPendingLocal(prepared);
     } catch (error) {
@@ -57,14 +61,11 @@ export function ImageFieldPicker({
     if (!pendingLocal) {
       return;
     }
-    const cleanAlt = altDraft.trim();
-    if (!cleanAlt) {
-      Alert.alert(
-        'Accessible Alt Text Required',
-        'Provide concise descriptive alt text before uploading to the studio media library.',
-      );
-      return;
-    }
+    const cleanAlt =
+      altDraft.trim() ||
+      value?.alt?.trim() ||
+      label.replace(/\s*\*.*/, '').replace(/\s*\(Optional\)/i, '').trim() ||
+      'Studio visual asset';
 
     try {
       const asset = await mediaMutations.upload.mutateAsync({
@@ -74,7 +75,7 @@ export function ImageFieldPicker({
           caption: captionDraft.trim() || null,
           category,
           tags: [],
-          replaceMediaId: null,
+          replaceMediaId: value?.mediaId ?? null,
         },
       });
       onChange(mediaAssetToImageRef(asset));
