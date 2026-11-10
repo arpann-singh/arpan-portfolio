@@ -1,23 +1,30 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
+  Animated,
   KeyboardAvoidingView,
   Platform,
   Pressable,
   RefreshControl,
-  ScrollView,
   Switch,
   Text,
   TextInput,
   View,
   type KeyboardTypeOptions,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowLeft, Plus, Wand2, X } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AlertTriangle, ArrowLeft, Check, Plus, Wand2, X } from 'lucide-react-native';
 import { useCmsTheme } from '@/hooks/use-cms-theme';
 import { slugifyTitle } from '@/services/cms-helpers';
 import type { ValidationIssue } from '@/services/contracts';
-import { BodyText, CmsButton, MonoLabel, SectionTitle } from './CmsPrimitives';
+import { BodyText, IconButton, MonoLabel } from './CmsPrimitives';
 
+/** Height reserved at the bottom of root tab screens for the floating pill navigation bar. */
+export const FLOATING_NAV_CLEARANCE = 112;
+
+/**
+ * M3 screen scaffold: compact top app bar + large headline that scrolls away and
+ * cross-fades into the bar title (Material "medium top app bar" behaviour).
+ */
 export function ScreenScaffold({
   title,
   subtitle,
@@ -37,79 +44,135 @@ export function ScreenScaffold({
   onRefresh?: (() => void) | undefined;
   children: React.ReactNode;
 }): React.JSX.Element {
-  const { colors, space } = useCmsTheme();
+  const { md, space, type } = useCmsTheme();
+  const insets = useSafeAreaInsets();
+  const scrollY = useRef(new Animated.Value(0)).current;
+
+  const barTitleOpacity = scrollY.interpolate({
+    inputRange: [40, 80],
+    outputRange: [0, 1],
+    extrapolate: 'clamp',
+  });
+  const barFillOpacity = scrollY.interpolate({
+    inputRange: [0, 24],
+    outputRange: [0, 1],
+    extrapolate: 'clamp',
+  });
 
   return (
-    <SafeAreaView
-      edges={['top', 'left', 'right']}
-      style={{ flex: 1, backgroundColor: colors.background }}
-    >
-      <View
-        style={{
-          paddingHorizontal: space[4],
-          paddingVertical: space[3],
-          borderBottomWidth: 1,
-          borderBottomColor: colors.border,
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: space[3],
-        }}
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: md.surface }}>
+      {/* Top app bar */}
+      <View style={{ paddingTop: insets.top, zIndex: 2 }}>
+        <Animated.View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: md.surfaceContainer,
+            opacity: barFillOpacity,
+          }}
+        />
+        <View
+          style={{
+            height: 60,
+            paddingHorizontal: space[2],
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: space[1],
+          }}
+        >
           {onBack ? (
-            <Pressable
+            <IconButton
+              icon={<ArrowLeft size={22} color={md.onSurface} />}
               onPress={onBack}
-              accessibilityRole="button"
               accessibilityLabel="Go back"
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: 8,
-                borderWidth: 1,
-                borderColor: colors.border,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <ArrowLeft size={20} color={colors.textPrimary} />
-            </Pressable>
+              size={44}
+            />
+          ) : (
+            <View style={{ width: space[2] }} />
+          )}
+          <Animated.Text
+            numberOfLines={1}
+            style={{
+              flex: 1,
+              ...type.titleLg,
+              color: md.onSurface,
+              opacity: barTitleOpacity,
+              paddingHorizontal: space[1],
+            }}
+          >
+            {title}
+          </Animated.Text>
+          {rightSlot ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], paddingRight: space[2] }}>
+              {rightSlot}
+            </View>
           ) : null}
-          <View style={{ flex: 1 }}>
-            {subtitle ? <MonoLabel>{subtitle}</MonoLabel> : null}
-            <SectionTitle style={{ flexShrink: 1 }}>{title}</SectionTitle>
-          </View>
         </View>
-        {rightSlot}
       </View>
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <ScrollView
+        <Animated.ScrollView
           contentContainerStyle={{
-            padding: space[4],
+            paddingHorizontal: space[4],
+            paddingTop: space[1],
             gap: space[4],
-            paddingBottom: space[12],
+            paddingBottom: footerSlot ? space[8] : FLOATING_NAV_CLEARANCE + insets.bottom,
           }}
           keyboardShouldPersistTaps="handled"
+          scrollEventThrottle={16}
+          onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+            useNativeDriver: true,
+          })}
           refreshControl={
             onRefresh ? (
               <RefreshControl
                 refreshing={refreshing}
                 onRefresh={onRefresh}
-                tintColor={colors.accent}
+                tintColor={md.primary}
+                colors={[md.primary]}
+                progressBackgroundColor={md.surfaceContainerHigh}
               />
             ) : undefined
           }
         >
+          {/* Large headline */}
+          <View style={{ gap: 4, paddingHorizontal: space[1], paddingBottom: space[1] }}>
+            {subtitle ? <MonoLabel color={md.primary}>{subtitle}</MonoLabel> : null}
+            <Text style={{ ...type.headlineMd, color: md.onSurface }}>{title}</Text>
+          </View>
           {children}
-        </ScrollView>
-        {footerSlot}
+        </Animated.ScrollView>
+        {footerSlot ? <View style={{ paddingBottom: insets.bottom, backgroundColor: md.surfaceContainer }}>{footerSlot}</View> : null}
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   );
+}
+
+function FieldLabel({ children }: { children: React.ReactNode }): React.JSX.Element {
+  const { md, type } = useCmsTheme();
+  return <Text style={{ ...type.labelLg, color: md.onSurfaceVariant, paddingHorizontal: 4 }}>{children}</Text>;
+}
+
+function useFieldChrome(focused: boolean, hasError: boolean, editable = true) {
+  const { md, shape, space, type } = useCmsTheme();
+  return {
+    minHeight: 52,
+    paddingHorizontal: space[4],
+    paddingVertical: space[3],
+    borderRadius: shape.md + 2,
+    borderWidth: 2,
+    borderColor: hasError ? md.error : focused ? md.primary : 'transparent',
+    backgroundColor: editable ? md.surfaceContainerHighest : md.surfaceContainer,
+    color: md.onSurface,
+    fontSize: type.bodyLg.fontSize,
+  } as const;
 }
 
 export function FormField({
@@ -139,40 +202,36 @@ export function FormField({
   secureTextEntry?: boolean | undefined;
   editable?: boolean | undefined;
 }): React.JSX.Element {
-  const { colors, chrome, radius, space, typeScale } = useCmsTheme();
+  const { md } = useCmsTheme();
+  const [focused, setFocused] = useState(false);
+  const chrome = useFieldChrome(focused, Boolean(errorText), editable);
 
   return (
     <View style={{ gap: 6 }}>
-      <MonoLabel>{label}</MonoLabel>
+      <FieldLabel>{label}</FieldLabel>
       <TextInput
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor={colors.textSecondary}
+        placeholderTextColor={md.outline}
         multiline={multiline}
         keyboardType={keyboardType}
         autoCapitalize={autoCapitalize}
         secureTextEntry={secureTextEntry}
         editable={editable}
+        selectionColor={md.primary}
+        cursorColor={md.primary}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         textAlignVertical={multiline ? 'top' : 'center'}
-        style={{
-          minHeight: multiline ? minLines * 24 : 48,
-          paddingHorizontal: space[3],
-          paddingVertical: space[3],
-          borderRadius: radius.sm,
-          borderWidth: 1,
-          borderColor: errorText ? chrome.statusDanger : colors.border,
-          backgroundColor: editable ? colors.surface : colors.surfaceElevated,
-          color: colors.textPrimary,
-          fontSize: typeScale.body.fontSize,
-        }}
+        style={{ ...chrome, minHeight: multiline ? minLines * 24 : chrome.minHeight }}
       />
       {errorText ? (
-        <BodyText small style={{ color: chrome.statusDanger }}>
+        <BodyText small style={{ color: md.error, paddingHorizontal: 4 }}>
           {errorText}
         </BodyText>
       ) : helperText ? (
-        <BodyText small muted>
+        <BodyText small muted style={{ paddingHorizontal: 4 }}>
           {helperText}
         </BodyText>
       ) : null}
@@ -189,38 +248,45 @@ export function SlugField({
   sourceTitle: string;
   onChangeSlug: (next: string) => void;
 }): React.JSX.Element {
-  const { colors, radius, space, typeScale } = useCmsTheme();
+  const { md, type, shape } = useCmsTheme();
+  const [focused, setFocused] = useState(false);
+  const chrome = useFieldChrome(focused, false);
 
   return (
     <View style={{ gap: 6 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <MonoLabel>URL Slug</MonoLabel>
+        <FieldLabel>URL slug</FieldLabel>
         <Pressable
           onPress={() => onChangeSlug(slugifyTitle(sourceTitle))}
           accessibilityRole="button"
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4 }}
+          android_ripple={{ color: md.ripple }}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 6,
+            paddingVertical: 6,
+            paddingHorizontal: 10,
+            borderRadius: shape.full,
+            backgroundColor: md.secondaryContainer,
+            overflow: 'hidden',
+          }}
         >
-          <Wand2 size={14} color={colors.accent} />
-          <MonoLabel color={colors.accent}>Generate from title</MonoLabel>
+          <Wand2 size={14} color={md.onSecondaryContainer} />
+          <Text style={{ ...type.labelMd, color: md.onSecondaryContainer }}>From title</Text>
         </Pressable>
       </View>
       <TextInput
         value={value}
         onChangeText={(t) => onChangeSlug(slugifyTitle(t))}
         placeholder="e.g. kinetic-type-atlas"
-        placeholderTextColor={colors.textSecondary}
+        placeholderTextColor={md.outline}
         autoCapitalize="none"
         autoCorrect={false}
-        style={{
-          minHeight: 48,
-          paddingHorizontal: space[3],
-          borderRadius: radius.sm,
-          borderWidth: 1,
-          borderColor: colors.border,
-          backgroundColor: colors.surface,
-          color: colors.textPrimary,
-          fontSize: typeScale.body.fontSize,
-        }}
+        selectionColor={md.primary}
+        cursorColor={md.primary}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        style={chrome}
       />
     </View>
   );
@@ -237,8 +303,10 @@ export function ChipsInputField({
   onChange: (next: string[]) => void;
   placeholder?: string | undefined;
 }): React.JSX.Element {
-  const { colors, radius, space, typeScale } = useCmsTheme();
+  const { md, shape, space, type } = useCmsTheme();
   const [draft, setDraft] = useState('');
+  const [focused, setFocused] = useState(false);
+  const chrome = useFieldChrome(focused, false);
 
   const handleAdd = () => {
     const clean = draft.trim();
@@ -253,31 +321,26 @@ export function ChipsInputField({
 
   return (
     <View style={{ gap: space[2] }}>
-      <MonoLabel>{label}</MonoLabel>
-      <View style={{ flexDirection: 'row', gap: space[2] }}>
+      <FieldLabel>{label}</FieldLabel>
+      <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'center' }}>
         <TextInput
           value={draft}
           onChangeText={setDraft}
           onSubmitEditing={handleAdd}
           placeholder={placeholder}
-          placeholderTextColor={colors.textSecondary}
-          style={{
-            flex: 1,
-            minHeight: 48,
-            paddingHorizontal: space[3],
-            borderRadius: radius.sm,
-            borderWidth: 1,
-            borderColor: colors.border,
-            backgroundColor: colors.surface,
-            color: colors.textPrimary,
-            fontSize: typeScale.body.fontSize,
-          }}
+          placeholderTextColor={md.outline}
+          selectionColor={md.primary}
+          cursorColor={md.primary}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          style={{ ...chrome, flex: 1 }}
         />
-        <CmsButton
-          label="Add"
+        <IconButton
+          icon={<Plus size={22} color={md.onPrimary} />}
           onPress={handleAdd}
-          variant="outline"
-          icon={<Plus size={16} color={colors.textPrimary} />}
+          accessibilityLabel={`Add ${label}`}
+          variant="filled"
+          size={52}
         />
       </View>
       {items.length > 0 ? (
@@ -288,20 +351,21 @@ export function ChipsInputField({
               onPress={() => onChange(items.filter((_, i) => i !== idx))}
               accessibilityRole="button"
               accessibilityLabel={`Remove ${item}`}
+              android_ripple={{ color: md.ripple }}
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: 6,
-                paddingHorizontal: space[3],
-                paddingVertical: 6,
-                borderRadius: radius.pill,
-                backgroundColor: colors.surfaceElevated,
-                borderWidth: 1,
-                borderColor: colors.border,
+                paddingLeft: space[3],
+                paddingRight: space[2],
+                minHeight: 34,
+                borderRadius: shape.full,
+                backgroundColor: md.secondaryContainer,
+                overflow: 'hidden',
               }}
             >
-              <BodyText small>{item}</BodyText>
-              <X size={14} color={colors.textSecondary} />
+              <Text style={{ ...type.labelLg, color: md.onSecondaryContainer }}>{item}</Text>
+              <X size={16} color={md.onSecondaryContainer} />
             </Pressable>
           ))}
         </View>
@@ -323,42 +387,47 @@ export function SwitchRow({
   onValueChange: (next: boolean) => void;
   disabled?: boolean | undefined;
 }): React.JSX.Element {
-  const { colors, radius, space } = useCmsTheme();
+  const { md, shape, space, type } = useCmsTheme();
 
   return (
-    <View
+    <Pressable
+      onPress={() => !disabled && onValueChange(!value)}
+      disabled={disabled}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: value, disabled }}
+      android_ripple={{ color: md.ripple }}
       style={{
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
         gap: space[3],
-        padding: space[3],
-        borderRadius: radius.sm,
-        borderWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: colors.surface,
-        opacity: disabled ? 0.55 : 1,
+        paddingVertical: space[3],
+        paddingHorizontal: space[4],
+        borderRadius: shape.lg + 4,
+        backgroundColor: md.surfaceContainerLow,
+        opacity: disabled ? 0.5 : 1,
+        overflow: 'hidden',
       }}
     >
       <View style={{ flex: 1, gap: 2 }}>
-        <BodyText style={{ fontWeight: '600' }}>{label}</BodyText>
+        <Text style={{ ...type.titleSm, color: md.onSurface }}>{label}</Text>
         {description ? (
-          <BodyText small muted>
-            {description}
-          </BodyText>
+          <Text style={{ ...type.bodyMd, color: md.onSurfaceVariant }}>{description}</Text>
         ) : null}
       </View>
       <Switch
         value={value}
         onValueChange={onValueChange}
         disabled={disabled}
-        trackColor={{ false: colors.border, true: colors.accent }}
-        thumbColor={colors.textPrimary}
+        trackColor={{ false: md.surfaceContainerHighest, true: md.primary }}
+        thumbColor={value ? md.onPrimary : md.outline}
+        ios_backgroundColor={md.surfaceContainerHighest}
       />
-    </View>
+    </Pressable>
   );
 }
 
+/** M3 filter chips acting as a single-select segmented control. */
 export function SegmentPicker<T extends string>({
   label,
   options,
@@ -372,11 +441,11 @@ export function SegmentPicker<T extends string>({
   onChange: (next: T) => void;
   disabled?: boolean | undefined;
 }): React.JSX.Element {
-  const { colors, radius, space } = useCmsTheme();
+  const { md, shape, space, type } = useCmsTheme();
 
   return (
-    <View style={{ gap: 6 }}>
-      <MonoLabel>{label}</MonoLabel>
+    <View style={{ gap: space[2] }}>
+      <FieldLabel>{label}</FieldLabel>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
         {options.map((option) => {
           const active = option.value === value;
@@ -387,23 +456,26 @@ export function SegmentPicker<T extends string>({
               onPress={() => onChange(option.value)}
               accessibilityRole="radio"
               accessibilityState={{ checked: active, disabled }}
+              android_ripple={{ color: md.ripple }}
               style={{
-                minHeight: 42,
-                paddingHorizontal: space[3],
-                paddingVertical: space[2],
-                borderRadius: radius.sm,
+                minHeight: 38,
+                paddingHorizontal: space[4],
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                borderRadius: shape.full,
                 borderWidth: 1,
-                borderColor: active ? colors.accent : colors.border,
-                backgroundColor: active ? colors.accent : colors.surface,
-                justifyContent: 'center',
+                borderColor: active ? md.secondaryContainer : md.outlineVariant,
+                backgroundColor: active ? md.secondaryContainer : 'transparent',
                 opacity: disabled ? 0.5 : 1,
+                overflow: 'hidden',
               }}
             >
+              {active ? <Check size={16} color={md.onSecondaryContainer} /> : null}
               <Text
                 style={{
-                  color: active ? colors.background : colors.textPrimary,
-                  fontWeight: active ? '700' : '500',
-                  fontSize: 13,
+                  ...type.labelLg,
+                  color: active ? md.onSecondaryContainer : md.onSurfaceVariant,
                 }}
               >
                 {option.label}
@@ -425,26 +497,27 @@ export function ValidationBanner({
   message?: string | undefined;
   issues?: readonly ValidationIssue[] | undefined;
 }): React.JSX.Element {
-  const { chrome, colors, radius, space } = useCmsTheme();
+  const { md, shape, space, type } = useCmsTheme();
 
   return (
     <View
       style={{
-        padding: space[3],
-        borderRadius: radius.sm,
-        borderWidth: 1,
-        borderColor: chrome.statusDanger,
-        backgroundColor: colors.surfaceElevated,
+        padding: space[4],
+        borderRadius: shape.lg + 4,
+        backgroundColor: md.errorContainer,
         gap: space[2],
       }}
     >
-      <MonoLabel color={chrome.statusDanger}>{title}</MonoLabel>
-      {message ? <BodyText small>{message}</BodyText> : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+        <AlertTriangle size={18} color={md.onErrorContainer} />
+        <Text style={{ ...type.titleSm, color: md.onErrorContainer, flex: 1 }}>{title}</Text>
+      </View>
+      {message ? <Text style={{ ...type.bodyMd, color: md.onErrorContainer }}>{message}</Text> : null}
       {issues.map((issue, i) => (
-        <BodyText key={i} small muted>
+        <Text key={i} style={{ ...type.bodyMd, color: md.onErrorContainer, opacity: 0.85 }}>
           • {issue.path.length > 0 ? `${issue.path.join('.')}: ` : ''}
           {issue.message}
-        </BodyText>
+        </Text>
       ))}
     </View>
   );

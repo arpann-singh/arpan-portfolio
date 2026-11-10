@@ -1,27 +1,30 @@
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Eye, EyeOff, KeyRound, Lock, Mail, ShieldCheck, Sparkles } from 'lucide-react-native';
+import { Eye, EyeOff, Lock, ShieldCheck, Sparkles } from 'lucide-react-native';
 import { useCmsTheme } from '@/hooks/use-cms-theme';
-import { useAdminRuntime } from '@/hooks/use-api-client';
 import { useFirebaseAuth } from '@/hooks/use-firebase-auth';
 import {
   BodyText,
+  Chip,
   CmsButton,
   DisplayHeading,
+  IconTile,
   MonoLabel,
   SectionTitle,
   SurfaceCard,
 } from '@/components/ui/CmsPrimitives';
 import { FormField, ValidationBanner } from '@/components/ui/FormControls';
 
+const ADMIN_ACCOUNTS = ['arpans7@outlook.in', 'admin@arpan.com'] as const;
+
 function FirebaseSignInCard(): React.JSX.Element {
-  const { colors, space } = useCmsTheme();
+  const { md, space, type } = useCmsTheme();
   const router = useRouter();
   const { signIn, isLoading } = useFirebaseAuth();
 
-  const [email, setEmail] = useState('arpans7@outlook.in');
+  const [email, setEmail] = useState<string>(ADMIN_ACCOUNTS[0]);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
@@ -47,66 +50,33 @@ function FirebaseSignInCard(): React.JSX.Element {
   };
 
   return (
-    <SurfaceCard style={{ gap: space[3] }}>
+    <SurfaceCard tone="container" style={{ gap: space[3], padding: space[5] }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <MonoLabel color={colors.accent}>FIREBASE AUTHENTICATION</MonoLabel>
-        <ShieldCheck size={16} color={colors.accent} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+          <IconTile icon={ShieldCheck} tone="primary" size={38} />
+          <View>
+            <MonoLabel color={md.primary}>FIREBASE AUTH</MonoLabel>
+            <SectionTitle style={{ fontSize: 18 }}>Administrator Sign In</SectionTitle>
+          </View>
+        </View>
       </View>
 
-      <SectionTitle style={{ fontSize: 18 }}>Administrator Sign In</SectionTitle>
-
       {errorBanner ? (
-        <ValidationBanner
-          title="Sign-In Error"
-          message={errorBanner}
-          issues={[]}
-        />
+        <ValidationBanner title="Sign-In Error" message={errorBanner} issues={[]} />
       ) : null}
 
       {/* Quick Account Chips */}
-      <View style={{ gap: space[1] }}>
-        <MonoLabel color={colors.textSecondary} style={{ fontSize: 11 }}>
-          REGISTERED ADMIN ACCOUNTS
-        </MonoLabel>
+      <View style={{ gap: 6 }}>
+        <MonoLabel>Registered accounts</MonoLabel>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-          <Pressable
-            onPress={() => setEmail('arpans7@outlook.in')}
-            style={{
-              paddingVertical: 4,
-              paddingHorizontal: 8,
-              borderRadius: 4,
-              backgroundColor: email === 'arpans7@outlook.in' ? colors.accent : colors.surface,
-            }}
-          >
-            <BodyText
-              small
-              style={{
-                color: email === 'arpans7@outlook.in' ? colors.background : colors.textPrimary,
-                fontWeight: '600',
-              }}
-            >
-              arpans7@outlook.in
-            </BodyText>
-          </Pressable>
-          <Pressable
-            onPress={() => setEmail('admin@arpan.com')}
-            style={{
-              paddingVertical: 4,
-              paddingHorizontal: 8,
-              borderRadius: 4,
-              backgroundColor: email === 'admin@arpan.com' ? colors.accent : colors.surface,
-            }}
-          >
-            <BodyText
-              small
-              style={{
-                color: email === 'admin@arpan.com' ? colors.background : colors.textPrimary,
-                fontWeight: '600',
-              }}
-            >
-              admin@arpan.com
-            </BodyText>
-          </Pressable>
+          {ADMIN_ACCOUNTS.map((acct) => (
+            <Chip
+              key={acct}
+              label={acct}
+              selected={email === acct}
+              onPress={() => setEmail(acct)}
+            />
+          ))}
         </View>
       </View>
 
@@ -130,38 +100,42 @@ function FirebaseSignInCard(): React.JSX.Element {
         />
         <Pressable
           onPress={() => setShowPassword(!showPassword)}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-end', marginTop: 4 }}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 6,
+            alignSelf: 'flex-end',
+            paddingVertical: 4,
+          }}
         >
           {showPassword ? (
-            <EyeOff size={14} color={colors.textSecondary} />
+            <EyeOff size={15} color={md.onSurfaceVariant} />
           ) : (
-            <Eye size={14} color={colors.textSecondary} />
+            <Eye size={15} color={md.onSurfaceVariant} />
           )}
-          <BodyText small style={{ color: colors.textSecondary, fontSize: 12 }}>
+          <Text style={{ ...type.labelMd, color: md.onSurfaceVariant }}>
             {showPassword ? 'Hide password' : 'Show password'}
-          </BodyText>
+          </Text>
         </Pressable>
       </View>
 
       <CmsButton
-        label={submitting || isLoading ? 'Signing In…' : 'Sign In with Firebase'}
+        label={submitting || isLoading ? 'Signing In…' : 'Sign In'}
         loading={submitting || isLoading}
         onPress={() => void handleSignIn()}
-        icon={<Lock size={16} color={colors.background} />}
+        icon={<Lock size={16} color={md.onPrimary} />}
       />
     </SurfaceCard>
   );
 }
 
 export default function SignInScreen(): React.JSX.Element {
-  const { colors, space } = useCmsTheme();
+  const { md, space } = useCmsTheme();
   const router = useRouter();
-  const { env } = useAdminRuntime();
   const { enableDemoBypass } = useFirebaseAuth();
-  const isDemo = env.EXPO_PUBLIC_DEV_DEMO_MODE === 'true';
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: md.surface }}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -176,40 +150,32 @@ export default function SignInScreen(): React.JSX.Element {
           keyboardShouldPersistTaps="handled"
         >
           <View style={{ gap: space[2] }}>
-            <MonoLabel color={colors.accent}>CREATIVE / STUDIO • ANDROID CMS</MonoLabel>
-            <DisplayHeading>
-              THINK.{'\n'}CURATE.{'\n'}PUBLISH.
-            </DisplayHeading>
-            <BodyText muted>
-              Sign in with your Firebase administrator account or use the instant local preview button
-              below to inspect the full admin panel.
+            <MonoLabel color={md.primary}>CREATIVE STUDIO · ANDROID CMS</MonoLabel>
+            <DisplayHeading>Think. Curate. Publish.</DisplayHeading>
+            <BodyText muted small>
+              Sign in with your administrator credentials or enter instant demo mode below.
             </BodyText>
           </View>
 
-          {/* Firebase Authentication Card */}
           <FirebaseSignInCard />
 
           {/* Quick UI Inspection / Skip Auth Button */}
-          <SurfaceCard
-            elevated
-            style={{
-              gap: space[3],
-              borderColor: colors.accent,
-              borderWidth: 1,
-            }}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <MonoLabel color={colors.accent}>LOCAL DEMO / UI INSPECTION</MonoLabel>
-              <Sparkles size={16} color={colors.accent} />
+          <SurfaceCard tone="primary" style={{ gap: space[3], padding: space[5] }}>
+            <View
+              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+            >
+              <MonoLabel color={md.onPrimaryContainer}>LOCAL DEMO / INSTANT ACCESS</MonoLabel>
+              <Sparkles size={16} color={md.onPrimaryContainer} />
             </View>
-            <SectionTitle style={{ fontSize: 18 }}>Inspect Studio Admin UI</SectionTitle>
-            <BodyText small muted>
-              Skip authentication to explore and edit all 5 admin panel tabs (Dashboard, Works,
-              Journal, Media, Studio Settings) with live in-memory mock data.
+            <SectionTitle style={{ fontSize: 18, color: md.onPrimaryContainer }}>
+              Explore Studio Admin UI
+            </SectionTitle>
+            <BodyText small style={{ color: md.onPrimaryContainer, opacity: 0.85 }}>
+              Enter the full Material 3 admin workspace immediately with seeded studio data.
             </BodyText>
             <CmsButton
-              label="Skip Auth & Enter Admin Panel (Demo) →"
-              icon={<Sparkles size={16} color={colors.background} />}
+              label="Enter Studio Workspace (Demo)"
+              icon={<Sparkles size={16} color={md.onPrimary} />}
               onPress={() => {
                 enableDemoBypass();
                 router.replace('/(tabs)');

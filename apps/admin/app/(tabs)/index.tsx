@@ -1,20 +1,25 @@
 import React from 'react';
-import { View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
+  Activity,
+  BookOpen,
   Briefcase,
-  Compass,
+  Camera,
   ExternalLink,
   Eye,
   Globe,
   Home,
+  Image as ImageIcon,
+  Inbox,
   LogOut,
   Mail,
+  Moon,
   Palette,
+  PenTool,
   Plus,
-  Sparkles,
+  Sun,
   User,
-  Wrench,
 } from 'lucide-react-native';
 import { useCmsTheme } from '@/hooks/use-cms-theme';
 import { useAdminSession } from '@/hooks/use-admin-session';
@@ -24,102 +29,119 @@ import { formatRelativeTimestamp } from '@/services/cms-helpers';
 import type { ContentCollection, ThemePreference } from '@/services/contracts';
 import { openExternalStudioUrl, openSignedDraftPreview } from '@/services/preview';
 import {
-  BodyText,
+  Chip,
   CmsButton,
-  DisplayHeading,
   EmptyStateCard,
-  MonoLabel,
-  SectionTitle,
+  IconButton,
+  IconTile,
+  ListGroup,
+  ListItem,
+  SectionHeader,
   StatusPill,
   SurfaceCard,
 } from '@/components/ui/CmsPrimitives';
 import { ScreenScaffold, SegmentPicker } from '@/components/ui/FormControls';
 
-const SUMMARY_COLLECTIONS: readonly { key: ContentCollection; label: string; page: string }[] = [
-  { key: 'projects', label: 'Projects', page: 'Appears on /work & /' },
-  { key: 'graphic_design', label: 'Graphic Design', page: 'Appears on /work' },
-  { key: 'photography', label: 'Photography', page: 'Appears on /work' },
-  { key: 'blog_posts', label: 'Journal Posts', page: 'Appears on /journal' },
+type Icon = React.ComponentType<{ size: number; color: string }>;
+
+const STAT_TILES: readonly {
+  key: ContentCollection;
+  label: string;
+  icon: Icon;
+  route: string;
+}[] = [
+  { key: 'projects', label: 'Projects', icon: Briefcase, route: '/(tabs)/portfolio' },
+  { key: 'graphic_design', label: 'Design', icon: PenTool, route: '/(tabs)/portfolio' },
+  { key: 'photography', label: 'Photos', icon: Camera, route: '/(tabs)/portfolio' },
+  { key: 'blog_posts', label: 'Journal', icon: BookOpen, route: '/(tabs)/portfolio' },
+];
+
+const QUICK_CREATE: readonly { label: string; icon: Icon; route: string }[] = [
+  { label: 'Case study', icon: Briefcase, route: '/(tabs)/portfolio/projects/new' },
+  { label: 'Artwork', icon: PenTool, route: '/(tabs)/portfolio/graphic-design/new' },
+  { label: 'Photo', icon: Camera, route: '/(tabs)/portfolio/photography/new' },
+  { label: 'Article', icon: BookOpen, route: '/(tabs)/portfolio/journal/new' },
 ];
 
 interface PageMapItem {
-  pageTitle: string;
-  scopeBadge: string;
+  title: string;
+  path: string;
   summary: string;
-  icon: React.ComponentType<{ size: number; color: string }>;
-  quickActions: readonly { label: string; route: string; isPrimary?: boolean }[];
+  icon: Icon;
+  tone: 'primary' | 'secondary' | 'tertiary' | 'neutral';
+  route: string;
+  shortcuts: readonly { label: string; route: string }[];
 }
 
-const PAGE_MAP_ITEMS: readonly PageMapItem[] = [
+const PAGE_MAP: readonly PageMapItem[] = [
   {
-    pageTitle: 'Homepage (/)',
-    scopeBadge: 'HERO, 3D SCULPTURE & GRID',
-    summary:
-      'Headline text, 3D interactive sculpture, continuous animated grid, and skills/tools pills with 1–5 level dots.',
+    title: 'Homepage',
+    path: '/',
+    summary: 'Hero headline, polaroid badges, 3D sculpture & skills grid',
     icon: Home,
-    quickActions: [
-      { label: 'Edit Hero & Grid', route: '/(tabs)/studio/settings', isPrimary: true },
-      { label: 'Edit Skills & Dots', route: '/(tabs)/studio/skills' },
-    ],
+    tone: 'primary',
+    route: '/(tabs)/studio/settings',
+    shortcuts: [{ label: 'Skills & levels', route: '/(tabs)/studio/skills' }],
   },
   {
-    pageTitle: 'About Me (/about)',
-    scopeBadge: 'BIO, TIMELINE & DEGREES',
-    summary:
-      'Personal bio paragraph, studio portrait photo, philosophy quote, career work history timeline, and university education.',
+    title: 'About me',
+    path: '/about',
+    summary: 'Bio, portrait, philosophy quote, career & education',
     icon: User,
-    quickActions: [
-      { label: 'Edit Bio & Portrait', route: '/(tabs)/studio/profile', isPrimary: true },
-      { label: 'Edit Career Timeline', route: '/(tabs)/studio/experience' },
-      { label: 'Edit Education', route: '/(tabs)/studio/education' },
+    tone: 'secondary',
+    route: '/(tabs)/studio/profile',
+    shortcuts: [
+      { label: 'Career timeline', route: '/(tabs)/studio/experience' },
+      { label: 'Education', route: '/(tabs)/studio/education' },
     ],
   },
   {
-    pageTitle: 'Works & Portfolio (/work)',
-    scopeBadge: 'PROJECTS, ARTWORKS & PHOTOS',
-    summary:
-      'Curated case studies, category filter bar, graphic design posters, typography layouts, and photography showcase.',
+    title: 'Works',
+    path: '/work',
+    summary: 'Case studies, graphic design, photography & categories',
     icon: Briefcase,
-    quickActions: [
-      { label: 'Manage All Works', route: '/(tabs)/portfolio', isPrimary: true },
-      { label: '+ New Project', route: '/(tabs)/portfolio/projects/new' },
-      { label: '+ New Artwork', route: '/(tabs)/portfolio/graphic-design/new' },
-    ],
+    tone: 'tertiary',
+    route: '/(tabs)/portfolio',
+    shortcuts: [],
   },
   {
-    pageTitle: 'Journal & Articles (/journal)',
-    scopeBadge: 'EDITORIAL ESSAYS & NOTES',
-    summary:
-      'Published design articles, case study write-ups, and creative engineering thoughts on your journal page.',
+    title: 'Journal',
+    path: '/journal',
+    summary: 'Editorial essays, case-study write-ups & notes',
     icon: Globe,
-    quickActions: [
-      { label: 'Manage Articles', route: '/(tabs)/portfolio' },
-      { label: '+ New Article', route: '/(tabs)/portfolio/journal/new', isPrimary: true },
-    ],
+    tone: 'neutral',
+    route: '/(tabs)/portfolio',
+    shortcuts: [],
   },
   {
-    pageTitle: 'Global Theme & Header Menu',
-    scopeBadge: 'NAVBAR, LOGO & THEME COLORS',
-    summary:
-      'Top navbar brand logo, menu routes (Work, About, Journal, Contact), primary CTA button, and Light/Dark theme color palettes.',
+    title: 'Theme & navigation',
+    path: 'global',
+    summary: 'Colour palettes, navbar links, logo & primary CTA',
     icon: Palette,
-    quickActions: [
-      { label: 'Edit Theme Colors', route: '/(tabs)/studio/design-tokens', isPrimary: true },
-      { label: 'Edit Navbar & CTA', route: '/(tabs)/studio/navigation' },
-    ],
+    tone: 'primary',
+    route: '/(tabs)/studio/design-tokens',
+    shortcuts: [{ label: 'Navbar & CTA', route: '/(tabs)/studio/navigation' }],
   },
   {
-    pageTitle: 'Contact Messages (/contact)',
-    scopeBadge: 'INQUIRIES & CLIENT FORM',
-    summary:
-      'Inbound messages sent via the public website contact form with rate-limit and spam honeypot filtering.',
+    title: 'Contact & footer',
+    path: '/contact',
+    summary: 'Contact form copy, email, studio base & colophon',
     icon: Mail,
-    quickActions: [{ label: 'Open Contact Inbox', route: '/(tabs)/inbox', isPrimary: true }],
+    tone: 'secondary',
+    route: '/(tabs)/studio/contact',
+    shortcuts: [{ label: 'Open inbox', route: '/(tabs)/inbox' }],
   },
-] as const;
+];
+
+function greetingForHour(hour: number): string {
+  if (hour < 5) return 'Working late';
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
 
 export default function DashboardScreen(): React.JSX.Element {
-  const { colors, preference, setPreference, space } = useCmsTheme();
+  const { md, shape, type, preference, resolvedMode, setPreference, space } = useCmsTheme();
   const session = useAdminSession();
   const { api, env } = useAdminRuntime();
   const router = useRouter();
@@ -128,243 +150,277 @@ export default function DashboardScreen(): React.JSX.Element {
   const summary = dashboardQuery.data;
   const admin = session.status === 'authorized' ? session.admin : null;
   const isDemo = env.EXPO_PUBLIC_DEV_DEMO_MODE === 'true';
+  const displayName = admin?.displayName ?? admin?.email?.split('@')[0] ?? 'Studio';
+  const firstName = displayName.split(' ')[0] ?? displayName;
+  const initial = (firstName.charAt(0) || 'S').toUpperCase();
+
+  const totals = STAT_TILES.reduce(
+    (acc, { key }) => {
+      const c = summary?.content[key];
+      return { published: acc.published + (c?.published ?? 0), draft: acc.draft + (c?.draft ?? 0) };
+    },
+    { published: 0, draft: 0 },
+  );
+
+  const go = (route: string) => router.push(route as never);
 
   return (
     <ScreenScaffold
-      title="Studio Dashboard"
-      subtitle="VISUAL PAGE NAVIGATOR & CMS HUB"
+      title={`${greetingForHour(new Date().getHours())}, ${firstName}`}
+      subtitle="Creative Studio CMS"
       refreshing={dashboardQuery.isRefetching}
       onRefresh={() => void dashboardQuery.refetch()}
-      rightSlot={admin ? <StatusPill status={admin.role} /> : undefined}
+      rightSlot={
+        <>
+          <IconButton
+            icon={
+              resolvedMode === 'dark' ? (
+                <Sun size={20} color={md.onSurfaceVariant} />
+              ) : (
+                <Moon size={20} color={md.onSurfaceVariant} />
+              )
+            }
+            onPress={() => setPreference(resolvedMode === 'dark' ? 'light' : 'dark')}
+            accessibilityLabel="Toggle light or dark theme"
+          />
+          <View
+            accessibilityLabel={`Signed in as ${displayName}`}
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 18,
+              backgroundColor: md.tertiaryContainer,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Text style={{ ...type.titleSm, color: md.onTertiaryContainer }}>{initial}</Text>
+          </View>
+        </>
+      }
     >
-      {/* Studio Welcome & Quick Launch */}
-      <SurfaceCard style={{ gap: space[3] }}>
+      {/* Hero status card */}
+      <SurfaceCard tone="primary" style={{ gap: space[4], padding: space[5] }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <MonoLabel color={colors.accent}>
-            {admin?.displayName ?? admin?.email ?? 'Administrator'}
-          </MonoLabel>
-          {isDemo ? <StatusPill status="draft" /> : null}
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              paddingHorizontal: 10,
+              paddingVertical: 4,
+              borderRadius: shape.full,
+              backgroundColor: md.surface,
+            }}
+          >
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: md.success }} />
+            <Text style={{ ...type.labelMd, color: md.onSurface }}>
+              {isDemo ? 'Demo mode' : 'Site is live'}
+            </Text>
+          </View>
+          {admin ? <StatusPill status={admin.role} /> : null}
         </View>
-
-        <DisplayHeading style={{ fontSize: 28, lineHeight: 34 }}>
-          Digital Creative Studio
-        </DisplayHeading>
-
-        <BodyText small muted>
-          Every element on your public website is editable directly from this admin panel. Use the
-          Visual Element Map below to jump straight to any section.
-        </BodyText>
-
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+        <View style={{ gap: 4 }}>
+          <Text style={{ ...type.headlineSm, color: md.onPrimaryContainer }}>
+            {summary ? `${totals.published} works published` : 'Loading your studio…'}
+          </Text>
+          <Text style={{ ...type.bodyMd, color: md.onPrimaryContainer, opacity: 0.8 }}>
+            {summary
+              ? `${totals.draft} drafts in progress · ${summary.contactMessages.unread} unread messages`
+              : 'Pull down to refresh at any time.'}
+          </Text>
+        </View>
+        <View style={{ flexDirection: 'row', gap: space[2] }}>
           <CmsButton
-            label="Preview Live Site"
+            label="View site"
             compact
-            variant="outline"
-            icon={<ExternalLink size={15} color={colors.textPrimary} />}
+            icon={<ExternalLink size={16} color={md.onPrimary} />}
             onPress={() => void openExternalStudioUrl(env.EXPO_PUBLIC_WEBSITE_URL)}
+            style={{ flex: 1 }}
           />
           <CmsButton
-            label="Draft Home Preview"
+            label="Draft preview"
             compact
-            variant="outline"
-            icon={<Eye size={15} color={colors.textPrimary} />}
+            variant="tonal"
+            icon={<Eye size={16} color={md.onSecondaryContainer} />}
             onPress={() => void openSignedDraftPreview(api, '/')}
+            style={{ flex: 1 }}
           />
         </View>
       </SurfaceCard>
 
-      {/* Visual Element & Page Navigator */}
-      <View style={{ gap: space[3] }}>
-        <View style={{ gap: 2 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-            <Sparkles size={16} color={colors.accent} />
-            <MonoLabel color={colors.accent}>EDIT BY WEBSITE PAGE</MonoLabel>
-          </View>
-          <SectionTitle>Visual Element Navigator</SectionTitle>
-          <BodyText small muted>
-            Click any section below to directly edit its text, imagery, or theme settings:
-          </BodyText>
-        </View>
-
-        {PAGE_MAP_ITEMS.map((item) => {
-          const Icon = item.icon;
+      {/* Stats carousel */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ marginHorizontal: -space[4] }}
+        contentContainerStyle={{ paddingHorizontal: space[4], gap: space[3] }}
+      >
+        {STAT_TILES.map(({ key, label, icon, route }) => {
+          const counts = summary?.content[key];
           return (
-            <SurfaceCard key={item.pageTitle} style={{ gap: space[3] }}>
-              <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[3] }}>
-                <View
-                  style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 12,
-                    backgroundColor: colors.surfaceElevated,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                  }}
-                >
-                  <Icon size={20} color={colors.accent} />
-                </View>
-
-                <View style={{ flex: 1, gap: 2 }}>
-                  <MonoLabel color={colors.accentSecondary}>{item.scopeBadge}</MonoLabel>
-                  <SectionTitle style={{ fontSize: 18 }}>{item.pageTitle}</SectionTitle>
-                  <BodyText small muted>
-                    {item.summary}
-                  </BodyText>
-                </View>
-              </View>
-
-              {/* Action Buttons */}
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-                {item.quickActions.map((action) => (
-                  <CmsButton
-                    key={action.label}
-                    label={action.label}
-                    compact
-                    variant={action.isPrimary ? 'solid' : 'outline'}
-                    onPress={() => router.push(action.route as any)}
-                  />
-                ))}
+            <SurfaceCard key={key} onPress={() => go(route)} style={{ width: 132, gap: space[3] }}>
+              <IconTile icon={icon} tone="neutral" size={36} />
+              <View>
+                <Text style={{ ...type.headlineMd, color: md.onSurface }}>
+                  {counts ? counts.published : '–'}
+                </Text>
+                <Text style={{ ...type.labelLg, color: md.onSurface }}>{label}</Text>
+                <Text style={{ ...type.bodySm, color: md.onSurfaceVariant }}>
+                  {counts ? `${counts.draft} drafts` : ' '}
+                </Text>
               </View>
             </SurfaceCard>
           );
         })}
-      </View>
+        <SurfaceCard onPress={() => go('/(tabs)/media')} style={{ width: 132, gap: space[3] }}>
+          <IconTile icon={ImageIcon} tone="neutral" size={36} />
+          <View>
+            <Text style={{ ...type.headlineMd, color: md.onSurface }}>
+              {summary ? summary.mediaAssets : '–'}
+            </Text>
+            <Text style={{ ...type.labelLg, color: md.onSurface }}>Media</Text>
+            <Text style={{ ...type.bodySm, color: md.onSurfaceVariant }}>Hosted assets</Text>
+          </View>
+        </SurfaceCard>
+        <SurfaceCard
+          tone="tertiary"
+          onPress={() => go('/(tabs)/inbox')}
+          style={{ width: 132, gap: space[3] }}
+        >
+          <IconTile icon={Inbox} tone="tertiary" size={36} />
+          <View>
+            <Text style={{ ...type.headlineMd, color: md.onTertiaryContainer }}>
+              {summary ? summary.contactMessages.unread : '–'}
+            </Text>
+            <Text style={{ ...type.labelLg, color: md.onTertiaryContainer }}>Unread</Text>
+            <Text style={{ ...type.bodySm, color: md.onTertiaryContainer, opacity: 0.8 }}>
+              {summary ? `${summary.contactMessages.total} total` : ' '}
+            </Text>
+          </View>
+        </SurfaceCard>
+      </ScrollView>
 
-      {/* Quick Create Shortcuts */}
-      <SurfaceCard style={{ gap: space[3] }}>
-        <MonoLabel>QUICK CREATE NEW CONTENT</MonoLabel>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-          <CmsButton
-            label="+ Case Study"
-            compact
-            icon={<Plus size={15} color={colors.background} />}
-            onPress={() => router.push('/(tabs)/portfolio/projects/new')}
-          />
-          <CmsButton
-            label="+ Artwork"
-            compact
-            variant="outline"
-            icon={<Plus size={15} color={colors.textPrimary} />}
-            onPress={() => router.push('/(tabs)/portfolio/graphic-design/new')}
-          />
-          <CmsButton
-            label="+ Photograph"
-            compact
-            variant="outline"
-            icon={<Plus size={15} color={colors.textPrimary} />}
-            onPress={() => router.push('/(tabs)/portfolio/photography/new')}
-          />
-          <CmsButton
-            label="+ Journal Post"
-            compact
-            variant="outline"
-            icon={<Plus size={15} color={colors.textPrimary} />}
-            onPress={() => router.push('/(tabs)/portfolio/journal/new')}
-          />
-        </View>
-      </SurfaceCard>
-
-      {/* Content Counts */}
-      <View style={{ gap: space[2] }}>
-        <MonoLabel>EXACT STUDIO COUNTS</MonoLabel>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[3] }}>
-          {SUMMARY_COLLECTIONS.map(({ key, label, page }) => {
-            const counts = summary?.content[key];
-            return (
-              <SurfaceCard key={key} style={{ width: '47%', gap: 4 }}>
-                <MonoLabel>{label}</MonoLabel>
-                <SectionTitle style={{ fontSize: 24 }}>
-                  {counts ? counts.published : '—'}
-                </SectionTitle>
-                <BodyText small muted>
-                  {counts ? `${counts.draft} draft • ${counts.archived} arch.` : 'Loading…'}
-                </BodyText>
-                <MonoLabel style={{ fontSize: 9 }}>{page}</MonoLabel>
-              </SurfaceCard>
-            );
-          })}
-
-          <SurfaceCard
-            style={{ width: '47%', gap: 4 }}
-            onPress={() => router.push('/(tabs)/media')}
-          >
-            <MonoLabel>Media Library</MonoLabel>
-            <SectionTitle style={{ fontSize: 24 }}>
-              {summary ? summary.mediaAssets : '—'}
-            </SectionTitle>
-            <BodyText small muted>
-              Hosted assets
-            </BodyText>
-            <MonoLabel style={{ fontSize: 9 }}>ImgBB Storage</MonoLabel>
-          </SurfaceCard>
-
-          <SurfaceCard
-            style={{ width: '47%', gap: 4 }}
-            onPress={() => router.push('/(tabs)/inbox')}
-          >
-            <MonoLabel color={colors.accentSecondary}>Inquiries</MonoLabel>
-            <SectionTitle style={{ fontSize: 24 }}>
-              {summary ? summary.contactMessages.unread : '—'}
-            </SectionTitle>
-            <BodyText small muted>
-              {summary ? `${summary.contactMessages.total} total messages` : 'Loading…'}
-            </BodyText>
-            <MonoLabel style={{ fontSize: 9 }}>Appears on /contact</MonoLabel>
-          </SurfaceCard>
+      {/* Quick create */}
+      <View style={{ gap: space[3] }}>
+        <SectionHeader title="Create" overline="Quick actions" />
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          {QUICK_CREATE.map(({ label, icon: QIcon, route }) => (
+            <View key={label} style={{ alignItems: 'center', gap: space[2], flex: 1 }}>
+              <IconButton
+                icon={
+                  <View>
+                    <QIcon size={24} color={md.onSecondaryContainer} />
+                    <View
+                      style={{
+                        position: 'absolute',
+                        right: -8,
+                        bottom: -6,
+                        width: 16,
+                        height: 16,
+                        borderRadius: 8,
+                        backgroundColor: md.primary,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Plus size={11} color={md.onPrimary} strokeWidth={3} />
+                    </View>
+                  </View>
+                }
+                onPress={() => go(route)}
+                accessibilityLabel={`New ${label}`}
+                variant="tonal"
+                size={60}
+                style={{ borderRadius: shape.lg + 4 }}
+              />
+              <Text style={{ ...type.labelMd, color: md.onSurfaceVariant }}>{label}</Text>
+            </View>
+          ))}
         </View>
       </View>
 
-      {/* Audit Activity */}
-      <View style={{ gap: space[2] }}>
-        <MonoLabel>RECENT AUDIT TRAIL</MonoLabel>
+      {/* Website page map */}
+      <View style={{ gap: space[3] }}>
+        <SectionHeader title="Edit by page" overline="Website map" />
+        <ListGroup>
+          {PAGE_MAP.map((item) => (
+            <ListItem
+              key={item.title}
+              title={item.title}
+              overline={item.path}
+              subtitle={item.summary}
+              icon={item.icon}
+              iconTone={item.tone}
+              onPress={() => go(item.route)}
+            />
+          ))}
+        </ListGroup>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ marginHorizontal: -space[4] }}
+          contentContainerStyle={{ paddingHorizontal: space[4], gap: space[2] }}
+        >
+          {PAGE_MAP.flatMap((p) => p.shortcuts).map((s) => (
+            <Chip key={s.label} label={s.label} onPress={() => go(s.route)} />
+          ))}
+        </ScrollView>
+      </View>
+
+      {/* Activity */}
+      <View style={{ gap: space[3] }}>
+        <SectionHeader title="Recent activity" overline="Audit trail" />
         {summary && summary.recentActivity.length > 0 ? (
-          summary.recentActivity.slice(0, 6).map((entry) => (
-            <SurfaceCard key={entry.id} style={{ gap: 4, paddingVertical: space[3] }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <MonoLabel color={colors.accent}>{entry.action}</MonoLabel>
-                <MonoLabel>{formatRelativeTimestamp(entry.createdAt)}</MonoLabel>
-              </View>
-              <BodyText small>{entry.summary}</BodyText>
-              <BodyText small muted>
-                {entry.target.collection}/{entry.target.documentId} • {entry.actorEmail}
-              </BodyText>
-            </SurfaceCard>
-          ))
+          <ListGroup>
+            {summary.recentActivity.slice(0, 5).map((entry) => (
+              <ListItem
+                key={entry.id}
+                title={entry.summary}
+                subtitle={`${entry.action} · ${formatRelativeTimestamp(entry.createdAt)} · ${entry.actorEmail}`}
+                icon={Activity}
+                iconTone="neutral"
+              />
+            ))}
+          </ListGroup>
         ) : (
           <EmptyStateCard
-            eyebrow="Activity Log"
-            title="No Recorded Mutations Yet"
-            description="Every draft save, publish, media upload, and reorder is recorded in append-only activity_logs."
+            title="No activity yet"
+            description="Draft saves, publishes, uploads and reorders will show up here."
           />
         )}
       </View>
 
-      {/* App Appearance & Sign Out */}
-      <SurfaceCard style={{ gap: space[3] }}>
-        <SegmentPicker<ThemePreference>
-          label="CMS App Theme Appearance"
-          options={[
-            { value: 'dark', label: 'Studio Dark' },
-            { value: 'light', label: 'Studio Light' },
-            { value: 'system', label: 'System Default' },
-          ]}
-          value={preference}
-          onChange={setPreference}
-        />
-
-        <CmsButton
-          label={isDemo ? 'Demo Mode Active (Auth Bypassed)' : 'Sign Out of Device'}
-          variant="outline"
-          icon={<LogOut size={16} color={colors.textPrimary} />}
-          onPress={() => {
-            if ('signOut' in session && session.signOut) {
-              session.signOut();
-            }
-          }}
-        />
-      </SurfaceCard>
+      {/* Appearance & account */}
+      <View style={{ gap: space[3] }}>
+        <SectionHeader title="Appearance & account" overline="Settings" />
+        <SurfaceCard style={{ gap: space[4] }}>
+          <SegmentPicker<ThemePreference>
+            label="App theme"
+            options={[
+              { value: 'dark', label: 'Dark' },
+              { value: 'light', label: 'Light' },
+              { value: 'system', label: 'System' },
+            ]}
+            value={preference}
+            onChange={setPreference}
+          />
+        </SurfaceCard>
+        <ListGroup>
+          <ListItem
+            title={isDemo ? 'Demo mode active' : 'Sign out'}
+            subtitle={admin?.email ?? 'End this device session'}
+            icon={LogOut}
+            iconTone="tertiary"
+            showChevron={false}
+            onPress={() => {
+              if ('signOut' in session && session.signOut) {
+                session.signOut();
+              }
+            }}
+          />
+        </ListGroup>
+      </View>
     </ScreenScaffold>
   );
 }

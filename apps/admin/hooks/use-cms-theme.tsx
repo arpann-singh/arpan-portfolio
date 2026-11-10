@@ -13,15 +13,23 @@ import {
   type ThemeMode,
   type ThemePreference,
 } from '@/services/contracts';
+import { MD_SHAPE, MD_TYPE, buildMaterialRoles, type MaterialRoles } from '@/services/material-theme';
 
 const THEME_STORAGE_KEY = 'studio.cms.theme_preference';
 
 export interface CmsThemeValue {
   preference: ThemePreference;
   resolvedMode: ThemeMode;
+  /** Legacy semantic colours (re-pointed at M3 surface tones). */
   colors: SemanticColors;
+  /** Untouched studio brand palette. */
+  brand: SemanticColors;
   chrome: ThemeChromeTokens;
-  radius: typeof RADIUS_SCALES.soft.px;
+  /** Material 3 tonal colour roles. */
+  md: MaterialRoles;
+  shape: typeof MD_SHAPE;
+  type: typeof MD_TYPE;
+  radius: typeof RADIUS_SCALES.round.px;
   space: typeof SPACE_PX;
   typeScale: typeof ADMIN_NATIVE_TYPE_SCALE;
   setPreference: (next: ThemePreference) => void;
@@ -62,19 +70,34 @@ export function CmsThemeProvider({ children }: { children: React.ReactNode }): R
     return preference;
   }, [preference, systemScheme]);
 
-  const value = useMemo<CmsThemeValue>(
-    () => ({
+  const value = useMemo<CmsThemeValue>(() => {
+    const brand = resolvedMode === 'dark' ? STUDIO_DARK_COLORS : STUDIO_LIGHT_COLORS;
+    const chrome = THEME_CHROME[resolvedMode];
+    const md = buildMaterialRoles(resolvedMode, brand, chrome);
+    // Legacy semantic colours are re-pointed at M3 tonal surfaces so every screen
+    // built on `colors.*` picks up the Material You look automatically.
+    const colors: SemanticColors = {
+      ...brand,
+      background: md.surface,
+      surface: md.surfaceContainerLow,
+      surfaceElevated: md.surfaceContainerHigh,
+      border: md.outlineVariant,
+    };
+    return {
       preference,
       resolvedMode,
-      colors: resolvedMode === 'dark' ? STUDIO_DARK_COLORS : STUDIO_LIGHT_COLORS,
-      chrome: THEME_CHROME[resolvedMode],
-      radius: RADIUS_SCALES.soft.px,
+      colors,
+      brand,
+      chrome,
+      md,
+      shape: MD_SHAPE,
+      type: MD_TYPE,
+      radius: RADIUS_SCALES.round.px,
       space: SPACE_PX,
       typeScale: ADMIN_NATIVE_TYPE_SCALE,
       setPreference,
-    }),
-    [preference, resolvedMode, setPreference],
-  );
+    };
+  }, [preference, resolvedMode, setPreference]);
 
   return <CmsThemeContext.Provider value={value}>{children}</CmsThemeContext.Provider>;
 }

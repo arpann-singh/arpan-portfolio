@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, FlatList, Modal, View } from 'react-native';
+import { Alert, FlatList, Modal, Text, View } from 'react-native';
 import {
   Archive,
   Eye,
@@ -8,12 +8,36 @@ import {
   RotateCcw,
   Send,
   Trash2,
+  X,
 } from 'lucide-react-native';
 import { useCmsTheme } from '@/hooks/use-cms-theme';
 import { formatRelativeTimestamp, type PublishReadiness } from '@/services/cms-helpers';
 import type { ContentStatus, RevisionDocument } from '@/services/contracts';
-import { BodyText, CmsButton, MonoLabel, SectionTitle, SurfaceCard } from './CmsPrimitives';
+import {
+  BodyText,
+  CmsButton,
+  IconButton,
+  MonoLabel,
+  SectionTitle,
+  SurfaceCard,
+} from './CmsPrimitives';
 import { FormField, ValidationBanner } from './FormControls';
+
+function BottomSheetHandle(): React.JSX.Element {
+  const { md } = useCmsTheme();
+  return (
+    <View style={{ alignItems: 'center', paddingVertical: 6 }}>
+      <View
+        style={{
+          width: 36,
+          height: 4,
+          borderRadius: 2,
+          backgroundColor: md.outlineVariant,
+        }}
+      />
+    </View>
+  );
+}
 
 export function EditorFooterBar({
   isNew = false,
@@ -52,7 +76,7 @@ export function EditorFooterBar({
   onRevertToRevision?: ((revision: number) => void) | undefined;
   onOpenRevisions?: (() => void) | undefined;
 }): React.JSX.Element {
-  const { colors, chrome, radius, space } = useCmsTheme();
+  const { md, shape, space, type } = useCmsTheme();
   const [publishSheetOpen, setPublishSheetOpen] = useState(false);
   const [moreSheetOpen, setMoreSheetOpen] = useState(false);
   const [revisionsOpen, setRevisionsOpen] = useState(false);
@@ -63,9 +87,9 @@ export function EditorFooterBar({
       <View
         style={{
           padding: space[3],
+          backgroundColor: md.surfaceContainer,
           borderTopWidth: 1,
-          borderTopColor: colors.border,
-          backgroundColor: colors.surface,
+          borderTopColor: md.outlineVariant,
         }}
       >
         <MonoLabel>Read-Only View — Owner role is required to modify global settings.</MonoLabel>
@@ -79,29 +103,29 @@ export function EditorFooterBar({
         style={{
           paddingHorizontal: space[4],
           paddingVertical: space[3],
+          backgroundColor: md.surfaceContainer,
           borderTopWidth: 1,
-          borderTopColor: colors.border,
-          backgroundColor: colors.surface,
+          borderTopColor: md.outlineVariant,
           flexDirection: 'row',
           alignItems: 'center',
           gap: space[2],
         }}
       >
         <CmsButton
-          label={isNew ? 'Create Draft' : isDirty ? 'Save Draft *' : 'Saved'}
-          variant={isDirty || isNew ? 'solid' : 'outline'}
+          label={isNew ? 'Create Draft' : isDirty ? 'Save Draft •' : 'Saved'}
+          variant={isDirty || isNew ? 'tonal' : 'outline'}
           loading={savingDraft}
           onPress={onSaveDraft}
           style={{ flex: 1 }}
         />
 
         {!isNew && onPreview ? (
-          <CmsButton
-            label="Preview"
-            variant="outline"
-            compact
+          <IconButton
+            icon={<Eye size={20} color={md.onSecondaryContainer} />}
+            variant="tonal"
+            size={48}
+            accessibilityLabel="Preview draft"
             onPress={onPreview}
-            icon={<Eye size={16} color={colors.textPrimary} />}
           />
         ) : null}
 
@@ -111,42 +135,41 @@ export function EditorFooterBar({
             variant="solid"
             loading={publishing}
             onPress={() => setPublishSheetOpen(true)}
-            icon={<Send size={15} color={colors.background} />}
+            icon={<Send size={15} color={md.onPrimary} />}
           />
         ) : null}
 
         {!isNew && (onUnpublish || onArchive || onRestore || onDelete || onRevertToRevision) ? (
-          <CmsButton
-            label=""
-            variant="outline"
-            compact
+          <IconButton
+            icon={<MoreHorizontal size={20} color={md.onSurfaceVariant} />}
+            variant="outlined"
+            size={48}
+            accessibilityLabel="More lifecycle actions"
             onPress={() => setMoreSheetOpen(true)}
-            icon={<MoreHorizontal size={18} color={colors.textPrimary} />}
           />
         ) : null}
       </View>
 
-      {/* Publish Confirmation & Readiness Modal */}
+      {/* Publish Confirmation & Readiness Sheet */}
       <Modal
         visible={publishSheetOpen}
         animationType="slide"
         transparent
         onRequestClose={() => setPublishSheetOpen(false)}
       >
-        <View
-          style={{ flex: 1, backgroundColor: chrome.backdropScrim, justifyContent: 'flex-end' }}
-        >
+        <View style={{ flex: 1, backgroundColor: md.scrim, justifyContent: 'flex-end' }}>
           <View
             style={{
-              backgroundColor: colors.background,
-              borderTopLeftRadius: radius.lg,
-              borderTopRightRadius: radius.lg,
-              padding: space[4],
+              backgroundColor: md.surfaceContainerLow,
+              borderTopLeftRadius: shape.xl,
+              borderTopRightRadius: shape.xl,
+              paddingHorizontal: space[4],
+              paddingTop: space[2],
+              paddingBottom: space[6],
               gap: space[3],
-              borderTopWidth: 1,
-              borderColor: colors.border,
             }}
           >
+            <BottomSheetHandle />
             <SectionTitle>Publish to Live Portfolio</SectionTitle>
             {isDirty ? (
               <BodyText small muted>
@@ -169,10 +192,10 @@ export function EditorFooterBar({
               />
             )}
 
-            <View style={{ flexDirection: 'row', gap: space[2] }}>
+            <View style={{ flexDirection: 'row', gap: space[2], marginTop: space[1] }}>
               <CmsButton
                 label="Cancel"
-                variant="outline"
+                variant="tonal"
                 onPress={() => setPublishSheetOpen(false)}
                 style={{ flex: 1 }}
               />
@@ -193,34 +216,35 @@ export function EditorFooterBar({
         </View>
       </Modal>
 
-      {/* More Lifecycle Actions Modal */}
+      {/* More Lifecycle Actions Sheet */}
       <Modal
         visible={moreSheetOpen}
         animationType="fade"
         transparent
         onRequestClose={() => setMoreSheetOpen(false)}
       >
-        <View
-          style={{ flex: 1, backgroundColor: chrome.backdropScrim, justifyContent: 'flex-end' }}
-        >
+        <View style={{ flex: 1, backgroundColor: md.scrim, justifyContent: 'flex-end' }}>
           <View
             style={{
-              backgroundColor: colors.background,
-              borderTopLeftRadius: radius.lg,
-              borderTopRightRadius: radius.lg,
-              padding: space[4],
+              backgroundColor: md.surfaceContainerLow,
+              borderTopLeftRadius: shape.xl,
+              borderTopRightRadius: shape.xl,
+              paddingHorizontal: space[4],
+              paddingTop: space[2],
+              paddingBottom: space[6],
               gap: space[2],
-              borderTopWidth: 1,
-              borderColor: colors.border,
             }}
           >
-            <SectionTitle>Document Lifecycle</SectionTitle>
+            <BottomSheetHandle />
+            <Text style={{ ...type.titleLg, color: md.onSurface, marginBottom: space[1] }}>
+              Document Lifecycle
+            </Text>
 
             {onRevertToRevision ? (
               <CmsButton
                 label="Revision History & Revert"
-                variant="outline"
-                icon={<History size={16} color={colors.textPrimary} />}
+                variant="tonal"
+                icon={<History size={16} color={md.onSecondaryContainer} />}
                 onPress={() => {
                   setMoreSheetOpen(false);
                   onOpenRevisions?.();
@@ -233,7 +257,7 @@ export function EditorFooterBar({
               <CmsButton
                 label="Unpublish (Hide from Public Site)"
                 variant="outline"
-                icon={<RotateCcw size={16} color={colors.textPrimary} />}
+                icon={<RotateCcw size={16} color={md.primary} />}
                 onPress={() => {
                   setMoreSheetOpen(false);
                   Alert.alert(
@@ -252,7 +276,7 @@ export function EditorFooterBar({
               <CmsButton
                 label="Archive Item"
                 variant="outline"
-                icon={<Archive size={16} color={colors.textPrimary} />}
+                icon={<Archive size={16} color={md.primary} />}
                 onPress={() => {
                   setMoreSheetOpen(false);
                   onArchive();
@@ -263,7 +287,7 @@ export function EditorFooterBar({
             {status === 'archived' && onRestore ? (
               <CmsButton
                 label="Restore to Draft"
-                variant="outline"
+                variant="tonal"
                 onPress={() => {
                   setMoreSheetOpen(false);
                   onRestore();
@@ -275,7 +299,7 @@ export function EditorFooterBar({
               <CmsButton
                 label="Delete Permanently"
                 variant="danger"
-                icon={<Trash2 size={16} color={colors.background} />}
+                icon={<Trash2 size={16} color={md.onError} />}
                 onPress={() => {
                   setMoreSheetOpen(false);
                   Alert.alert(
@@ -306,34 +330,36 @@ export function EditorFooterBar({
         animationType="slide"
         onRequestClose={() => setRevisionsOpen(false)}
       >
-        <View style={{ flex: 1, backgroundColor: colors.background, padding: space[4], gap: 12 }}>
+        <View style={{ flex: 1, backgroundColor: md.surface }}>
           <View
             style={{
               flexDirection: 'row',
               justifyContent: 'space-between',
               alignItems: 'center',
-              paddingTop: space[4],
+              paddingHorizontal: space[4],
+              paddingTop: space[6],
+              paddingBottom: space[3],
+              backgroundColor: md.surfaceContainer,
             }}
           >
             <SectionTitle>Published Revisions</SectionTitle>
-            <CmsButton
-              label="Close"
-              compact
-              variant="outline"
+            <IconButton
+              icon={<X size={20} color={md.onSurface} />}
+              accessibilityLabel="Close revision history"
               onPress={() => setRevisionsOpen(false)}
             />
           </View>
           <FlatList
             data={revisions as RevisionDocument<unknown>[]}
             keyExtractor={(item) => String(item.revision)}
-            contentContainerStyle={{ gap: space[3], paddingBottom: space[8] }}
+            contentContainerStyle={{ padding: space[4], gap: space[3], paddingBottom: space[8] }}
             ListEmptyComponent={
               <BodyText muted>No published revisions have been recorded yet.</BodyText>
             }
             renderItem={({ item }) => (
               <SurfaceCard style={{ gap: space[2] }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                  <MonoLabel color={colors.accent}>Revision #{item.revision}</MonoLabel>
+                  <MonoLabel color={md.primary}>Revision #{item.revision}</MonoLabel>
                   <MonoLabel>{formatRelativeTimestamp(item.publishedAt)}</MonoLabel>
                 </View>
                 <BodyText small muted>
@@ -342,7 +368,7 @@ export function EditorFooterBar({
                 <CmsButton
                   label={`Restore Rev #${item.revision} into Draft`}
                   compact
-                  variant="outline"
+                  variant="tonal"
                   onPress={() => {
                     Alert.alert(
                       `Restore Revision #${item.revision}?`,

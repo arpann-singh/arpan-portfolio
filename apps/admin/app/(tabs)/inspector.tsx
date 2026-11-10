@@ -37,6 +37,7 @@ import { useSingletonDocumentEditor } from '@/hooks/use-document-editor';
 import { parseHexColor, THEME_PRESETS } from '@/services/contracts';
 import {
   BodyText,
+  Chip,
   CmsButton,
   MonoLabel,
   SectionTitle,
@@ -620,7 +621,7 @@ const QUICK_INSPECT_TARGETS: readonly InspectTarget[] = [
 ];
 
 export default function VisualStudioInspectorScreen(): React.JSX.Element {
-  const { colors, chrome, radius, space } = useCmsTheme();
+  const { colors, chrome, md, radius, shape, space, type } = useCmsTheme();
 
   const [device, setDevice] = useState<DeviceMode>('desktop');
   const [inspectActive, setInspectActive] = useState(true);
@@ -1620,149 +1621,146 @@ export default function VisualStudioInspectorScreen(): React.JSX.Element {
           {selectedEl ? (
             renderEditorPanel()
           ) : (
-            <SurfaceCard
-              style={{
-                gap: space[2],
-                borderLeftWidth: 3,
-                borderLeftColor: colors.accent,
-              }}
-            >
+            <SurfaceCard tone="primary" style={{ gap: space[2], padding: space[4] }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-                <Sparkles size={16} color={colors.accent} />
-                <MonoLabel color={colors.accent}>VISUAL ELEMENT WORKBENCH</MonoLabel>
+                <Sparkles size={16} color={md.onPrimaryContainer} />
+                <MonoLabel color={md.onPrimaryContainer}>VISUAL ELEMENT WORKBENCH</MonoLabel>
               </View>
-              <BodyText small muted>
-                Tap any element below to inspect and customize its live text, images, badges, colors, or layout. Changes sync and publish to Firestore with one tap.
-              </BodyText>
+              <Text style={{ ...type.bodyMd, color: md.onPrimaryContainer, opacity: 0.9 }}>
+                Tap any element below to inspect and customize its live text, images, badges,
+                colors, or layout. Changes sync and publish to Firestore with one tap.
+              </Text>
             </SurfaceCard>
           )}
 
-          {/* Search Box */}
+          {/* Material 3 Search Bar */}
           <View
             style={{
               flexDirection: 'row',
               alignItems: 'center',
-              backgroundColor: colors.surfaceElevated,
-              borderRadius: radius.md,
-              borderWidth: 1,
-              borderColor: colors.border,
-              paddingHorizontal: space[3],
-              gap: space[2],
-              height: 44,
+              backgroundColor: md.surfaceContainerHigh,
+              borderRadius: shape.full,
+              paddingHorizontal: space[4],
+              gap: space[3],
+              minHeight: 52,
             }}
           >
-            <Search size={16} color={colors.textSecondary} />
+            <Search size={18} color={md.onSurfaceVariant} />
             <TextInput
               value={searchQuery}
               onChangeText={setSearchQuery}
               placeholder="Search page elements, badges, headlines…"
-              placeholderTextColor={colors.textSecondary}
+              placeholderTextColor={md.onSurfaceVariant}
+              selectionColor={md.primary}
+              cursorColor={md.primary}
               style={{
                 flex: 1,
-                color: colors.textPrimary,
-                fontSize: 13,
+                color: md.onSurface,
+                ...type.bodyLg,
+                paddingVertical: space[2],
               }}
             />
             {searchQuery.length > 0 ? (
-              <Pressable onPress={() => setSearchQuery('')}>
-                <X size={16} color={colors.textSecondary} />
+              <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
+                <X size={18} color={md.onSurfaceVariant} />
               </Pressable>
             ) : null}
           </View>
 
-          {/* Horizontal Category Filter Pills */}
+          {/* Horizontal Category Filter Chips */}
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: space[2], paddingVertical: 2 }}
+            style={{ marginHorizontal: -space[4] }}
+            contentContainerStyle={{ paddingHorizontal: space[4], gap: space[2] }}
           >
-            {CATEGORY_TABS.map((tab) => {
-              const active = activeCategory === tab.key;
-              return (
-                <Pressable
-                  key={tab.key}
-                  onPress={() => setActiveCategory(tab.key)}
-                  style={{
-                    paddingHorizontal: space[3],
-                    paddingVertical: 8,
-                    borderRadius: radius.md,
-                    backgroundColor: active ? colors.accent : colors.surfaceElevated,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                  }}
-                >
-                  <MonoLabel
-                    style={{
-                      fontSize: 11,
-                      color: active ? colors.background : colors.textPrimary,
-                      fontWeight: '700',
-                    }}
-                  >
-                    {tab.label}
-                  </MonoLabel>
-                </Pressable>
-              );
-            })}
+            {CATEGORY_TABS.map((tab) => (
+              <Chip
+                key={tab.key}
+                label={tab.label}
+                selected={activeCategory === tab.key}
+                onPress={() => setActiveCategory(tab.key)}
+              />
+            ))}
           </ScrollView>
 
           {/* Target List */}
           <View style={{ gap: space[2] }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <MonoLabel color={colors.textSecondary}>
-                {filteredTargets.length} ELEMENTS AVAILABLE
-              </MonoLabel>
-              <MonoLabel color={colors.accent}>TAP TO EDIT</MonoLabel>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingHorizontal: space[1],
+              }}
+            >
+              <MonoLabel>{filteredTargets.length} ELEMENTS AVAILABLE</MonoLabel>
+              <MonoLabel color={md.primary}>TAP TO EDIT</MonoLabel>
             </View>
 
             {filteredTargets.map((target) => {
               const isCurrent = selectedEl?.field === target.field;
               return (
-                <Pressable
+                <SurfaceCard
                   key={target.id}
+                  tone={isCurrent ? 'primary' : 'low'}
                   onPress={() => handleSelectQuickTarget(target)}
-                  style={{
-                    padding: space[3],
-                    borderRadius: radius.md,
-                    borderWidth: 1,
-                    borderColor: isCurrent ? colors.accent : colors.border,
-                    backgroundColor: isCurrent ? colors.surfaceElevated : colors.surface,
-                    gap: 4,
-                  }}
+                  style={{ gap: 6, padding: space[4] }}
                 >
                   <View
                     style={{
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'space-between',
+                      gap: space[2],
                     }}
                   >
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        ...type.titleMd,
+                        color: isCurrent ? md.onPrimaryContainer : md.onSurface,
+                        flex: 1,
+                      }}
+                    >
+                      {target.title}
+                    </Text>
+                    <View
+                      style={{
+                        paddingHorizontal: 8,
+                        paddingVertical: 3,
+                        borderRadius: shape.full,
+                        backgroundColor: isCurrent ? md.surface : md.secondaryContainer,
+                      }}
+                    >
                       <Text
                         style={{
-                          fontSize: 14,
-                          fontWeight: '600',
-                          color: colors.textPrimary,
+                          ...type.labelSm,
+                          color: isCurrent ? md.primary : md.onSecondaryContainer,
                         }}
                       >
-                        {target.title}
+                        {target.type}
                       </Text>
-                      <MonoLabel style={{ fontSize: 9, color: colors.accentSecondary }}>
-                        [{target.categoryLabel}]
-                      </MonoLabel>
                     </View>
-                    <MonoLabel style={{ fontSize: 10, color: colors.accent }}>
-                      [{target.type}]
-                    </MonoLabel>
                   </View>
 
-                  <MonoLabel style={{ fontSize: 10, color: colors.textSecondary }}>
-                    {target.pageLocation}
+                  <MonoLabel
+                    color={isCurrent ? md.onPrimaryContainer : md.primary}
+                    style={{ opacity: 0.85 }}
+                  >
+                    {target.categoryLabel} · {target.pageLocation}
                   </MonoLabel>
 
-                  <BodyText small muted numberOfLines={2}>
+                  <Text
+                    numberOfLines={2}
+                    style={{
+                      ...type.bodyMd,
+                      color: isCurrent ? md.onPrimaryContainer : md.onSurfaceVariant,
+                    }}
+                  >
                     {target.description}
-                  </BodyText>
-                </Pressable>
+                  </Text>
+                </SurfaceCard>
               );
             })}
           </View>

@@ -1,6 +1,15 @@
 import React, { useState } from 'react';
-import { Alert, Image, Modal, Pressable, ScrollView, View } from 'react-native';
-import { Camera, ImagePlus, RefreshCw, Trash2 } from 'lucide-react-native';
+import {
+  Alert,
+  Image,
+  Modal,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { Camera, ImagePlus, RefreshCw, Search, Trash2, X } from 'lucide-react-native';
 import { useCmsTheme } from '@/hooks/use-cms-theme';
 import {
   useMediaCapabilitiesQuery,
@@ -16,8 +25,10 @@ import {
 } from '@/services/media-upload';
 import {
   BodyText,
+  Chip,
   CmsButton,
   EmptyStateCard,
+  IconButton,
   MonoLabel,
   SectionTitle,
   SurfaceCard,
@@ -32,7 +43,7 @@ import {
 type CategoryFilter = 'all' | MediaCategory;
 
 export default function MediaLibraryScreen(): React.JSX.Element {
-  const { colors, chrome, radius, space } = useCmsTheme();
+  const { md, shape, space, type } = useCmsTheme();
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
   const [search, setSearch] = useState('');
 
@@ -148,58 +159,109 @@ export default function MediaLibraryScreen(): React.JSX.Element {
   return (
     <ScreenScaffold
       title="Media Library"
-      subtitle="IMGBB STUDIO STORAGE"
+      subtitle="HOSTED STUDIO ASSETS"
       refreshing={mediaQuery.isRefetching}
       onRefresh={() => void mediaQuery.refetch()}
       rightSlot={
-        <View style={{ flexDirection: 'row', gap: space[2] }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+          <IconButton
+            icon={<Camera size={20} color={md.onSecondaryContainer} />}
+            variant="tonal"
+            accessibilityLabel="Take photo with camera"
+            onPress={() => void startDevicePick('camera', null)}
+          />
           <CmsButton
             label="Upload"
             compact
-            icon={<ImagePlus size={15} color={colors.background} />}
+            icon={<ImagePlus size={16} color={md.onPrimary} />}
             onPress={() => void startDevicePick('library', null)}
-          />
-          <CmsButton
-            label=""
-            compact
-            variant="outline"
-            icon={<Camera size={16} color={colors.textPrimary} />}
-            onPress={() => void startDevicePick('camera', null)}
           />
         </View>
       }
     >
+      {/* Material 3 Search Bar */}
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: space[3],
+          paddingHorizontal: space[4],
+          minHeight: 52,
+          borderRadius: shape.full,
+          backgroundColor: md.surfaceContainerHigh,
+        }}
+      >
+        <Search size={18} color={md.onSurfaceVariant} />
+        <TextInput
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Search alt text or filename…"
+          placeholderTextColor={md.onSurfaceVariant}
+          autoCapitalize="none"
+          selectionColor={md.primary}
+          cursorColor={md.primary}
+          style={{
+            flex: 1,
+            color: md.onSurface,
+            ...type.bodyLg,
+            paddingVertical: space[2],
+          }}
+        />
+        {search.length > 0 ? (
+          <Pressable
+            onPress={() => setSearch('')}
+            accessibilityRole="button"
+            accessibilityLabel="Clear search"
+            hitSlop={8}
+          >
+            <X size={18} color={md.onSurfaceVariant} />
+          </Pressable>
+        ) : null}
+      </View>
+
+      {/* Horizontal Category Filter Chips */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ marginHorizontal: -space[4] }}
+        contentContainerStyle={{ paddingHorizontal: space[4], gap: space[2] }}
+      >
+        <Chip
+          label="All"
+          selected={categoryFilter === 'all'}
+          onPress={() => setCategoryFilter('all')}
+        />
+        {MEDIA_CATEGORIES.map((c) => (
+          <Chip
+            key={c}
+            label={c.charAt(0).toUpperCase() + c.slice(1)}
+            selected={categoryFilter === c}
+            onPress={() => setCategoryFilter(c)}
+          />
+        ))}
+      </ScrollView>
+
       {capabilities ? (
-        <MonoLabel>
-          Provider: {capabilities.provider.toUpperCase()} • Max{' '}
-          {formatByteSize(capabilities.maxUploadBytes)} • Remote delete:{' '}
-          {capabilities.supportsRemoteDelete ? 'Supported' : 'Library-only'}
-        </MonoLabel>
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            paddingHorizontal: space[1],
+          }}
+        >
+          <MonoLabel color={md.primary}>
+            {capabilities.provider.toUpperCase()} · Max {formatByteSize(capabilities.maxUploadBytes)}
+          </MonoLabel>
+          <MonoLabel>{items.length} asset(s)</MonoLabel>
+        </View>
       ) : null}
-
-      <FormField
-        label="Search Alt Text or Filename"
-        value={search}
-        onChangeText={setSearch}
-        autoCapitalize="none"
-        placeholder="Search studio assets…"
-      />
-
-      <SegmentPicker<CategoryFilter>
-        label="Asset Category"
-        options={[
-          { value: 'all', label: 'All' },
-          ...MEDIA_CATEGORIES.map((c) => ({ value: c, label: c })),
-        ]}
-        value={categoryFilter}
-        onChange={setCategoryFilter}
-      />
 
       {items.length === 0 ? (
         <EmptyStateCard
           eyebrow="Media Library"
-          title={mediaQuery.isPending ? 'Loading assets…' : 'No Media Assets Found'}
-          description="Upload project mockups, posters, or photographs directly from your Android gallery or camera."
+          title={mediaQuery.isPending ? 'Loading assets…' : 'No media assets found'}
+          description="Upload project mockups, posters, or photographs directly from your gallery or camera."
           actionLabel="Upload from Gallery"
           onAction={() => void startDevicePick('library', null)}
         />
@@ -209,31 +271,50 @@ export default function MediaLibraryScreen(): React.JSX.Element {
             <Pressable
               key={item.id}
               onPress={() => openAssetDetail(item)}
-              style={{
-                width: '47%',
-                borderRadius: radius.sm,
-                borderWidth: 1,
-                borderColor: colors.border,
-                backgroundColor: colors.surface,
+              android_ripple={{ color: md.ripple }}
+              style={({ pressed }) => ({
+                width: '47.5%',
+                borderRadius: shape.lg + 4,
+                backgroundColor: md.surfaceContainerLow,
                 overflow: 'hidden',
-              }}
+                opacity: pressed ? 0.92 : 1,
+              })}
             >
-              <Image
-                source={{ uri: item.thumbUrl ?? item.displayUrl }}
-                style={{
-                  width: '100%',
-                  height: 132,
-                  backgroundColor: colors.surfaceElevated,
-                }}
-                resizeMode="cover"
-              />
-              <View style={{ padding: space[2], gap: 2 }}>
-                <BodyText small numberOfLines={1} style={{ fontWeight: '600' }}>
+              <View>
+                <Image
+                  source={{ uri: item.thumbUrl ?? item.displayUrl }}
+                  style={{
+                    width: '100%',
+                    height: 144,
+                    backgroundColor: md.surfaceContainerHighest,
+                  }}
+                  resizeMode="cover"
+                />
+                {item.usage.length > 0 ? (
+                  <View
+                    style={{
+                      position: 'absolute',
+                      top: 8,
+                      right: 8,
+                      paddingHorizontal: 8,
+                      paddingVertical: 3,
+                      borderRadius: shape.full,
+                      backgroundColor: md.primaryContainer,
+                    }}
+                  >
+                    <Text style={{ ...type.labelSm, color: md.onPrimaryContainer }}>
+                      {item.usage.length} in use
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+              <View style={{ padding: space[3], gap: 2 }}>
+                <Text numberOfLines={1} style={{ ...type.titleSm, color: md.onSurface }}>
                   {item.alt}
-                </BodyText>
-                <MonoLabel>
-                  {item.width}×{item.height} • {item.usage.length} ref(s)
-                </MonoLabel>
+                </Text>
+                <Text style={{ ...type.bodySm, color: md.onSurfaceVariant }}>
+                  {item.width}×{item.height} · {item.category}
+                </Text>
               </View>
             </Pressable>
           ))}
@@ -246,26 +327,24 @@ export default function MediaLibraryScreen(): React.JSX.Element {
         animationType="slide"
         onRequestClose={() => setPendingUpload(null)}
       >
-        <View style={{ flex: 1, backgroundColor: colors.background }}>
+        <View style={{ flex: 1, backgroundColor: md.surface }}>
           <View
             style={{
               paddingHorizontal: space[4],
               paddingTop: space[6],
               paddingBottom: space[3],
-              borderBottomWidth: 1,
-              borderBottomColor: colors.border,
+              backgroundColor: md.surfaceContainer,
               flexDirection: 'row',
               justifyContent: 'space-between',
               alignItems: 'center',
             }}
           >
             <SectionTitle>
-              {pendingUpload?.replaceAsset ? 'Replace Studio Asset' : 'Upload New Asset'}
+              {pendingUpload?.replaceAsset ? 'Replace Asset' : 'Upload New Asset'}
             </SectionTitle>
-            <CmsButton
-              label="Cancel"
-              compact
-              variant="outline"
+            <IconButton
+              icon={<X size={20} color={md.onSurface} />}
+              accessibilityLabel="Cancel upload"
               onPress={() => setPendingUpload(null)}
             />
           </View>
@@ -277,10 +356,10 @@ export default function MediaLibraryScreen(): React.JSX.Element {
               <>
                 <Image
                   source={{ uri: pendingUpload.prepared.uri }}
-                  style={{ width: '100%', height: 220, borderRadius: radius.sm }}
+                  style={{ width: '100%', height: 220, borderRadius: shape.lg }}
                   resizeMode="cover"
                 />
-                <MonoLabel>
+                <MonoLabel color={md.primary}>
                   Prepared: {pendingUpload.prepared.width}×{pendingUpload.prepared.height}px
                 </MonoLabel>
                 {pendingUpload.replaceAsset ? (
@@ -327,21 +406,24 @@ export default function MediaLibraryScreen(): React.JSX.Element {
         animationType="slide"
         onRequestClose={() => setSelected(null)}
       >
-        <View style={{ flex: 1, backgroundColor: colors.background }}>
+        <View style={{ flex: 1, backgroundColor: md.surface }}>
           <View
             style={{
               paddingHorizontal: space[4],
               paddingTop: space[6],
               paddingBottom: space[3],
-              borderBottomWidth: 1,
-              borderBottomColor: colors.border,
+              backgroundColor: md.surfaceContainer,
               flexDirection: 'row',
               justifyContent: 'space-between',
               alignItems: 'center',
             }}
           >
             <SectionTitle>Asset Inspector</SectionTitle>
-            <CmsButton label="Done" compact variant="outline" onPress={() => setSelected(null)} />
+            <IconButton
+              icon={<X size={20} color={md.onSurface} />}
+              accessibilityLabel="Close asset inspector"
+              onPress={() => setSelected(null)}
+            />
           </View>
 
           {selected ? (
@@ -353,19 +435,19 @@ export default function MediaLibraryScreen(): React.JSX.Element {
                 style={{
                   width: '100%',
                   height: 240,
-                  borderRadius: radius.sm,
-                  backgroundColor: colors.surfaceElevated,
+                  borderRadius: shape.lg,
+                  backgroundColor: md.surfaceContainerHighest,
                 }}
                 resizeMode="contain"
               />
 
-              <SurfaceCard elevated style={{ gap: 4 }}>
-                <MonoLabel color={colors.accent}>
-                  {selected.width}×{selected.height}px • {formatByteSize(selected.sizeBytes)} •{' '}
+              <SurfaceCard tone="container" style={{ gap: 4 }}>
+                <MonoLabel color={md.primary}>
+                  {selected.width}×{selected.height}px · {formatByteSize(selected.sizeBytes)} ·{' '}
                   {selected.mimeType}
                 </MonoLabel>
                 <BodyText small muted>
-                  Uploaded {formatRelativeTimestamp(selected.createdAt)} • Original:{' '}
+                  Uploaded {formatRelativeTimestamp(selected.createdAt)} · Original:{' '}
                   {selected.originalFilename}
                 </BodyText>
                 <BodyText small muted>
@@ -378,8 +460,8 @@ export default function MediaLibraryScreen(): React.JSX.Element {
 
               <CmsButton
                 label="Replace Image File (Re-point All References)"
-                variant="outline"
-                icon={<RefreshCw size={15} color={colors.textPrimary} />}
+                variant="tonal"
+                icon={<RefreshCw size={15} color={md.onSecondaryContainer} />}
                 onPress={() => void startDevicePick('library', selected)}
               />
 
@@ -402,7 +484,7 @@ export default function MediaLibraryScreen(): React.JSX.Element {
               <CmsButton
                 label="Remove from Studio Library"
                 variant="danger"
-                icon={<Trash2 size={15} color={colors.background} />}
+                icon={<Trash2 size={15} color={md.onError} />}
                 onPress={() => {
                   const remoteNote =
                     capabilities && !capabilities.supportsRemoteDelete

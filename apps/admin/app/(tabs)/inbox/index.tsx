@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Alert, Linking, Modal, ScrollView, View } from 'react-native';
-import { Mail, Trash2 } from 'lucide-react-native';
+import { Alert, Linking, Modal, ScrollView, Text, View } from 'react-native';
+import { ChevronRight, Mail, Trash2, X } from 'lucide-react-native';
 import { useCmsTheme } from '@/hooks/use-cms-theme';
 import { useContactListQuery, useContactMutations } from '@/hooks/use-admin-queries';
 import { classifyApiError, formatRelativeTimestamp } from '@/services/cms-helpers';
@@ -10,9 +10,10 @@ import {
   type ContactMessageStatus,
 } from '@/services/contracts';
 import {
-  BodyText,
+  Chip,
   CmsButton,
   EmptyStateCard,
+  IconButton,
   MonoLabel,
   SectionTitle,
   StatusPill,
@@ -22,8 +23,17 @@ import { ScreenScaffold, SegmentPicker } from '@/components/ui/FormControls';
 
 type InboxFilter = 'all' | ContactMessageStatus;
 
+const INBOX_FILTERS: readonly { value: InboxFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'new', label: 'Unread' },
+  { value: 'read', label: 'Read' },
+  { value: 'replied', label: 'Replied' },
+  { value: 'archived', label: 'Archived' },
+  { value: 'spam', label: 'Spam' },
+];
+
 export default function ContactInboxScreen(): React.JSX.Element {
-  const { colors, space } = useCmsTheme();
+  const { md, shape, space, type } = useCmsTheme();
   const [statusFilter, setStatusFilter] = useState<InboxFilter>('all');
   const [selected, setSelected] = useState<ContactMessage | null>(null);
 
@@ -83,129 +93,220 @@ export default function ContactInboxScreen(): React.JSX.Element {
 
   return (
     <ScreenScaffold
-      title="Contact Inbox"
-      subtitle="CLIENT & COLLABORATION INQUIRIES"
+      title="Messages"
+      subtitle="CLIENT & COLLABORATION INBOX"
       refreshing={listQuery.isRefetching}
       onRefresh={() => void listQuery.refetch()}
     >
-      <SegmentPicker<InboxFilter>
-        label="Message Status"
-        options={[
-          { value: 'all', label: 'All' },
-          { value: 'new', label: 'Unread' },
-          { value: 'read', label: 'Read' },
-          { value: 'replied', label: 'Replied' },
-          { value: 'archived', label: 'Archived' },
-          { value: 'spam', label: 'Spam' },
-        ]}
-        value={statusFilter}
-        onChange={setStatusFilter}
-      />
+      {/* Horizontal Filter Chips */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ marginHorizontal: -space[4] }}
+        contentContainerStyle={{ paddingHorizontal: space[4], gap: space[2] }}
+      >
+        {INBOX_FILTERS.map((opt) => (
+          <Chip
+            key={opt.value}
+            label={opt.label}
+            selected={statusFilter === opt.value}
+            onPress={() => setStatusFilter(opt.value)}
+          />
+        ))}
+      </ScrollView>
 
       {items.length === 0 ? (
         <EmptyStateCard
           eyebrow="Contact Inbox"
-          title={listQuery.isPending ? 'Loading inquiries…' : 'Inbox Clear'}
+          title={listQuery.isPending ? 'Loading inquiries…' : 'Inbox is clear'}
           description="Submissions from the public website contact form arrive here with rate-limit and honeypot protection."
         />
       ) : (
         <View style={{ gap: space[3] }}>
-          {items.map((msg) => (
-            <SurfaceCard
-              key={msg.id}
-              onPress={() => void handleSelectMessage(msg)}
-              style={{ gap: 6 }}
-            >
-              <View
-                style={{
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                }}
+          {items.map((msg) => {
+            const initial = (msg.name.trim().charAt(0) || '?').toUpperCase();
+            const isUnread = msg.status === 'new';
+            return (
+              <SurfaceCard
+                key={msg.id}
+                tone={isUnread ? 'container' : 'low'}
+                onPress={() => void handleSelectMessage(msg)}
+                style={{ gap: space[2] }}
               >
-                <StatusPill status={msg.status} />
-                <MonoLabel>{formatRelativeTimestamp(msg.createdAt)}</MonoLabel>
-              </View>
-              <SectionTitle>{msg.name}</SectionTitle>
-              <MonoLabel color={colors.accent}>
-                {msg.email}
-                {msg.inquiryType ? ` • ${msg.inquiryType}` : ''}
-              </MonoLabel>
-              {msg.subject ? (
-                <BodyText small style={{ fontWeight: '600' }} numberOfLines={1}>
-                  {msg.subject}
-                </BodyText>
-              ) : null}
-              <BodyText small muted numberOfLines={2}>
-                {msg.message}
-              </BodyText>
-            </SurfaceCard>
-          ))}
+                <View style={{ flexDirection: 'row', gap: space[3], alignItems: 'flex-start' }}>
+                  {/* Avatar Circle */}
+                  <View
+                    style={{
+                      width: 44,
+                      height: 44,
+                      borderRadius: 22,
+                      backgroundColor: isUnread ? md.primaryContainer : md.surfaceContainerHighest,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Text
+                      style={{
+                        ...type.titleMd,
+                        color: isUnread ? md.onPrimaryContainer : md.onSurfaceVariant,
+                      }}
+                    >
+                      {initial}
+                    </Text>
+                  </View>
+
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: space[2],
+                      }}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        style={{
+                          ...type.titleMd,
+                          fontWeight: isUnread ? '700' : '600',
+                          color: md.onSurface,
+                          flex: 1,
+                        }}
+                      >
+                        {msg.name}
+                      </Text>
+                      <Text style={{ ...type.labelSm, color: md.onSurfaceVariant }}>
+                        {formatRelativeTimestamp(msg.createdAt)}
+                      </Text>
+                    </View>
+
+                    <Text numberOfLines={1} style={{ ...type.labelMd, color: md.primary }}>
+                      {msg.email}
+                      {msg.inquiryType ? ` · ${msg.inquiryType}` : ''}
+                    </Text>
+
+                    {msg.subject ? (
+                      <Text
+                        numberOfLines={1}
+                        style={{ ...type.titleSm, color: md.onSurface }}
+                      >
+                        {msg.subject}
+                      </Text>
+                    ) : null}
+
+                    <Text numberOfLines={2} style={{ ...type.bodyMd, color: md.onSurfaceVariant }}>
+                      {msg.message}
+                    </Text>
+
+                    <View style={{ marginTop: 2 }}>
+                      <StatusPill status={msg.status} />
+                    </View>
+                  </View>
+
+                  <ChevronRight size={18} color={md.onSurfaceVariant} style={{ marginTop: 12 }} />
+                </View>
+              </SurfaceCard>
+            );
+          })}
         </View>
       )}
 
+      {/* Message Detail Sheet */}
       <Modal
         visible={selected !== null}
         animationType="slide"
         onRequestClose={() => setSelected(null)}
       >
-        <View style={{ flex: 1, backgroundColor: colors.background }}>
+        <View style={{ flex: 1, backgroundColor: md.surface }}>
           <View
             style={{
               paddingHorizontal: space[4],
               paddingTop: space[6],
               paddingBottom: space[3],
-              borderBottomWidth: 1,
-              borderBottomColor: colors.border,
+              backgroundColor: md.surfaceContainer,
               flexDirection: 'row',
               justifyContent: 'space-between',
               alignItems: 'center',
             }}
           >
             <SectionTitle>Inquiry Detail</SectionTitle>
-            <CmsButton label="Close" compact variant="outline" onPress={() => setSelected(null)} />
+            <IconButton
+              icon={<X size={20} color={md.onSurface} />}
+              accessibilityLabel="Close inquiry detail"
+              onPress={() => setSelected(null)}
+            />
           </View>
 
           {selected ? (
             <ScrollView
               contentContainerStyle={{ padding: space[4], gap: space[3], paddingBottom: space[10] }}
             >
-              <SurfaceCard style={{ gap: space[2] }}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <SurfaceCard tone="container" style={{ gap: space[3] }}>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                  }}
+                >
                   <StatusPill status={selected.status} />
                   <MonoLabel>{selected.createdAt.slice(0, 16).replace('T', ' ')} UTC</MonoLabel>
                 </View>
-                <SectionTitle>{selected.name}</SectionTitle>
-                <MonoLabel color={colors.accent}>{selected.email}</MonoLabel>
+
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+                  <View
+                    style={{
+                      width: 48,
+                      height: 48,
+                      borderRadius: shape.full,
+                      backgroundColor: md.primaryContainer,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Text style={{ ...type.titleLg, color: md.onPrimaryContainer }}>
+                      {(selected.name.trim().charAt(0) || '?').toUpperCase()}
+                    </Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ ...type.titleLg, color: md.onSurface }}>{selected.name}</Text>
+                    <Text style={{ ...type.bodyMd, color: md.primary }}>{selected.email}</Text>
+                  </View>
+                </View>
+
                 {selected.inquiryType ? (
                   <MonoLabel>Discipline: {selected.inquiryType}</MonoLabel>
                 ) : null}
                 {selected.subject ? (
-                  <BodyText style={{ fontWeight: '700' }}>{selected.subject}</BodyText>
+                  <Text style={{ ...type.titleMd, color: md.onSurface }}>{selected.subject}</Text>
                 ) : null}
-                <BodyText style={{ marginTop: space[2] }}>{selected.message}</BodyText>
+                <Text style={{ ...type.bodyLg, color: md.onSurface, marginTop: space[1] }}>
+                  {selected.message}
+                </Text>
               </SurfaceCard>
 
               <CmsButton
                 label={`Reply to ${selected.name}`}
-                icon={<Mail size={16} color={colors.background} />}
+                icon={<Mail size={16} color={md.onPrimary} />}
                 onPress={() => void handleReplyEmail()}
               />
 
-              <SegmentPicker<ContactMessageStatus>
-                label="Update Inquiry Status"
-                options={CONTACT_MESSAGE_STATUSES.map((s) => ({
-                  value: s,
-                  label: s.toUpperCase(),
-                }))}
-                value={selected.status}
-                onChange={(next) => void handleStatusChange(next)}
-              />
+              <SurfaceCard style={{ gap: space[3] }}>
+                <SegmentPicker<ContactMessageStatus>
+                  label="Inquiry status"
+                  options={CONTACT_MESSAGE_STATUSES.map((s) => ({
+                    value: s,
+                    label: s.charAt(0).toUpperCase() + s.slice(1),
+                  }))}
+                  value={selected.status}
+                  onChange={(next) => void handleStatusChange(next)}
+                />
+              </SurfaceCard>
 
               <CmsButton
                 label="Delete Message Permanently"
                 variant="danger"
-                icon={<Trash2 size={16} color={colors.background} />}
+                icon={<Trash2 size={16} color={md.onError} />}
                 onPress={() => {
                   Alert.alert('Delete Message?', 'This removes the inquiry from Firestore.', [
                     { text: 'Cancel', style: 'cancel' },

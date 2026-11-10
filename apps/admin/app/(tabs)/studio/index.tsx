@@ -1,11 +1,10 @@
 import React from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
   BookOpen,
   Briefcase,
   Camera,
-  ChevronRight,
   Compass,
   Crosshair,
   GraduationCap,
@@ -13,433 +12,265 @@ import {
   Image as ImageIcon,
   Mail,
   Palette,
-  Sparkles,
   User,
   Wrench,
 } from 'lucide-react-native';
 import { useCmsTheme } from '@/hooks/use-cms-theme';
 import { useAdminSession } from '@/hooks/use-admin-session';
 import {
-  BodyText,
   CmsButton,
-  MonoLabel,
-  SectionTitle,
+  ListGroup,
+  ListItem,
+  SectionHeader,
   StatusPill,
   SurfaceCard,
 } from '@/components/ui/CmsPrimitives';
 import { ScreenScaffold } from '@/components/ui/FormControls';
 
+type IconComp = React.ComponentType<{ size: number; color: string }>;
+
 interface SiteSectionLink {
   route: string;
-  scopeBadge: string;
-  componentTag: string;
+  overline: string;
   title: string;
   description: string;
-  icon: React.ComponentType<{ size: number; color: string }>;
+  icon: IconComp;
+  tone: 'primary' | 'secondary' | 'tertiary' | 'neutral';
 }
 
 const HOMEPAGE_AND_GLOBAL_SECTIONS: readonly SiteSectionLink[] = [
   {
     route: '/(tabs)/studio/settings',
-    scopeBadge: 'PAGE: / (HOMEPAGE) & FOOTER',
-    componentTag: 'Hero, Badges, 3D Canvas & Grid',
-    title: 'Homepage Hero, Badges & Engine',
+    overline: 'PAGE: / · HERO & ENGINE',
+    title: 'Homepage Hero, Badges & Grid',
     description:
-      'Headline, statement, Polaroid photo badge, archival date stamp, 3D interactive sculpture, continuous animated grid, and section sequence.',
+      'Headline, statement, Polaroid badge, archival date stamp, 3D sculpture & section sequence.',
     icon: Home,
+    tone: 'primary',
   },
   {
     route: '/(tabs)/studio/navigation',
-    scopeBadge: 'GLOBAL: ALL PAGES',
-    componentTag: 'Top Header & Main Menu',
+    overline: 'GLOBAL · HEADER & CTA',
     title: 'Header Navigation & Logo',
     description:
-      'Controls the top navigation bar, brand logo text, menu links (Work, About, Journal, Contact), and primary "Let’s Talk" CTA button.',
+      'Top navigation bar, brand logo text, menu links (Work, About, Journal, Contact) & CTA button.',
     icon: Compass,
+    tone: 'secondary',
   },
   {
     route: '/(tabs)/studio/design-tokens',
-    scopeBadge: 'GLOBAL: CSS & STYLING',
-    componentTag: 'Design System & Theme Lab',
+    overline: 'GLOBAL · DESIGN SYSTEM',
     title: 'Website Theme & Colors',
     description:
-      'Controls global Light and Dark theme palettes (background, cards, text, accents, borders) with live WCAG 2.1 contrast audits.',
+      'Global Light and Dark theme palettes (background, cards, text, accents) with WCAG 2.1 checks.',
     icon: Palette,
+    tone: 'tertiary',
   },
 ] as const;
 
 const ABOUT_PAGE_SECTIONS: readonly SiteSectionLink[] = [
   {
     route: '/(tabs)/studio/profile',
-    scopeBadge: 'PAGE: /about & HERO AVATAR',
-    componentTag: 'Identity, Bio & Portrait',
+    overline: 'PAGE: /about · IDENTITY',
     title: 'Personal Bio & Portrait',
     description:
-      'Controls your display name, studio role, bio paragraph, philosophy quote, availability badge, portrait photo, and social links.',
+      'Display name, studio role, bio narrative, philosophy quote, availability badge & social links.',
     icon: User,
+    tone: 'primary',
   },
   {
     route: '/(tabs)/studio/skills',
-    scopeBadge: 'PAGES: / & /about',
-    componentTag: 'Tool Pills & 1-5 Dots',
+    overline: 'PAGES: / & /about · TOOLKIT',
     title: 'Skills & Creative Tools',
     description:
-      'Controls the interactive tool pills (Figma, Blender, Next.js, etc.) with 1 to 5 dot proficiency levels and category grouping.',
+      'Interactive tool pills (Figma, Blender, Next.js) with 1–5 dot proficiency levels & categories.',
     icon: Wrench,
+    tone: 'secondary',
   },
   {
     route: '/(tabs)/studio/experience',
-    scopeBadge: 'PAGE: /about',
-    componentTag: 'Work History & Timeline',
+    overline: 'PAGE: /about · CAREER',
     title: 'Career & Experience Timeline',
     description:
-      'Controls the career timeline cards, company names, studio roles, responsibilities, and employment dates.',
+      'Career timeline cards, company names, studio roles, responsibilities & employment dates.',
     icon: Briefcase,
+    tone: 'tertiary',
   },
   {
     route: '/(tabs)/studio/education',
-    scopeBadge: 'PAGE: /about',
-    componentTag: 'Academic Degrees & Credentials',
+    overline: 'PAGE: /about · ACADEMICS',
     title: 'Education & Degrees',
     description:
-      'Controls university degrees, institutions, specializations, graduation years, and academic honors.',
+      'University degrees, institutions, specializations, graduation years & academic honors.',
     icon: GraduationCap,
+    tone: 'neutral',
   },
 ] as const;
 
 const PORTFOLIO_AND_WORKS_SECTIONS: readonly SiteSectionLink[] = [
   {
     route: '/(tabs)/portfolio',
-    scopeBadge: 'PAGE: /work & /',
-    componentTag: 'Projects & Case Studies',
+    overline: 'PAGES: /work & /',
     title: 'Curated Works & Projects',
     description:
-      'Interactive case studies, deliverable tags, tools used, metrics, rich block layouts, and project categories.',
+      'Interactive case studies, deliverable tags, tools used, metrics, rich blocks & categories.',
     icon: Briefcase,
+    tone: 'primary',
   },
   {
     route: '/(tabs)/portfolio',
-    scopeBadge: 'PAGE: /work',
-    componentTag: 'Artworks & Graphic Design',
+    overline: 'PAGE: /work · VISUALS',
     title: 'Graphic Design & Artworks',
-    description:
-      'Posters, typography marks, event branding, brand identity systems, and visual compositions.',
+    description: 'Posters, typography marks, event branding, brand identity systems & compositions.',
     icon: ImageIcon,
+    tone: 'secondary',
   },
   {
     route: '/(tabs)/portfolio',
-    scopeBadge: 'PAGE: /work',
-    componentTag: 'Photographic Showcase',
+    overline: 'PAGE: /work · GALLERY',
     title: 'Photography & Lookbooks',
-    description:
-      'Curated captures, street photography, architecture series, and full EXIF lens/camera metadata.',
+    description: 'Curated captures, street photography, architecture series & EXIF lens metadata.',
     icon: Camera,
+    tone: 'tertiary',
   },
   {
     route: '/(tabs)/portfolio',
-    scopeBadge: 'PAGE: /journal',
-    componentTag: 'Editorial Articles',
+    overline: 'PAGE: /journal · EDITORIAL',
     title: 'Journal & Design Essays',
-    description:
-      'Longform thought leadership essays, case study narratives, and engineering perspectives.',
+    description: 'Longform essays, case study write-ups & creative engineering perspectives.',
     icon: BookOpen,
+    tone: 'neutral',
   },
 ] as const;
 
 const CONTACT_AND_FOOTER_SECTIONS: readonly SiteSectionLink[] = [
   {
     route: '/(tabs)/studio/contact',
-    scopeBadge: 'PAGE: /contact & FOOTER',
-    componentTag: 'Form & Colophon',
+    overline: 'PAGE: /contact & FOOTER',
     title: 'Contact Form & Global Colophon',
     description:
-      'Contact page headline, collaboration CTA, response time guarantee, public email, and typeset footer colophon note.',
+      'Contact page headline, collaboration CTA, response time guarantee, email & footer colophon.',
     icon: Mail,
+    tone: 'primary',
   },
   {
     route: '/(tabs)/inbox',
-    scopeBadge: 'INBOX: CLIENT INQUIRIES',
-    componentTag: 'Inbound Inquiries',
+    overline: 'INBOX · CLIENT INQUIRIES',
     title: 'Client Inquiries & Messages',
-    description:
-      'Review inbound client messages submitted via the website contact form with rate-limiting and spam protection.',
+    description: 'Review inbound client messages submitted via the website contact form.',
     icon: Mail,
+    tone: 'tertiary',
   },
 ] as const;
 
 export default function StudioHubScreen(): React.JSX.Element {
-  const { colors, space } = useCmsTheme();
+  const { md, space, type } = useCmsTheme();
   const session = useAdminSession();
   const router = useRouter();
+  const go = (route: string) => router.push(route as never);
 
   return (
     <ScreenScaffold
       title="Site & Pages"
-      subtitle="PAGE-BY-PAGE WEBSITE CONFIGURATION"
+      subtitle="PAGE-BY-PAGE CONFIGURATION"
       rightSlot={
         session.status === 'authorized' ? <StatusPill status={session.admin.role} /> : undefined
       }
     >
-      {/* Scope Guide Banner */}
-      <SurfaceCard
-        style={{
-          gap: space[2],
-          borderLeftWidth: 3,
-          borderLeftColor: colors.accent,
-        }}
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-          <Sparkles size={16} color={colors.accent} />
-          <MonoLabel color={colors.accent}>VISUAL ELEMENT MAP</MonoLabel>
-        </View>
-        <BodyText small muted>
-          Every item below is mapped directly to a visible section of your public website. Select any
-          section to edit its live text, images, layout, or color tokens.
-        </BodyText>
-      </SurfaceCard>
-
-      {/* Visual Studio Inspector Card */}
-      <SurfaceCard
-        elevated
-        style={{
-          gap: space[3],
-          borderColor: colors.accent,
-          borderWidth: 1,
-        }}
-      >
+      {/* Hero Card: Visual Studio Inspector */}
+      <SurfaceCard tone="primary" style={{ gap: space[3], padding: space[5] }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <MonoLabel color={colors.accent}>CLICK-TO-EDIT INSPECTOR</MonoLabel>
+          <Text style={{ ...type.labelMd, color: md.onPrimaryContainer, textTransform: 'uppercase' }}>
+            Click-to-Edit Workbench
+          </Text>
           <StatusPill status="published" />
         </View>
-        <View style={{ gap: 2 }}>
-          <SectionTitle>Visual Studio Inspector</SectionTitle>
-          <BodyText small muted>
-            Select any element on any page of your website to directly edit headlines, badges, photos,
-            colors, or typography in real time.
-          </BodyText>
+        <View style={{ gap: 4 }}>
+          <Text style={{ ...type.headlineSm, color: md.onPrimaryContainer }}>
+            Visual Studio Inspector
+          </Text>
+          <Text style={{ ...type.bodyMd, color: md.onPrimaryContainer, opacity: 0.85 }}>
+            Inspect and edit any headline, Polaroid badge, photo, or theme token across your website
+            in one unified view.
+          </Text>
         </View>
         <CmsButton
-          label="Open Visual Studio Inspector"
-          variant="solid"
-          icon={<Crosshair size={16} color={colors.background} />}
-          onPress={() => router.push('/(tabs)/inspector')}
+          label="Open Visual Inspector"
+          icon={<Crosshair size={16} color={md.onPrimary} />}
+          onPress={() => go('/(tabs)/inspector')}
         />
       </SurfaceCard>
 
-      {/* Group 1: Homepage & Global Layout */}
-      <View style={{ gap: space[3] }}>
-        <View style={{ gap: 2 }}>
-          <MonoLabel color={colors.accent}>HOMEPAGE & GLOBAL CHROME</MonoLabel>
-          <BodyText small muted>
-            Controls what visitors see upon landing on `/` and across all page headers/footers
-          </BodyText>
-        </View>
-
-        {HOMEPAGE_AND_GLOBAL_SECTIONS.map((item) => {
-          const Icon = item.icon;
-          return (
-            <SurfaceCard
+      {/* Group 1: Homepage & Global Chrome */}
+      <View style={{ gap: space[2] }}>
+        <SectionHeader title="Homepage & global" overline="Landing & Chrome" />
+        <ListGroup>
+          {HOMEPAGE_AND_GLOBAL_SECTIONS.map((item) => (
+            <ListItem
               key={item.route}
-              onPress={() => router.push(item.route)}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: space[3],
-              }}
-            >
-              <View
-                style={{
-                  width: 42,
-                  height: 42,
-                  borderRadius: 12,
-                  backgroundColor: colors.surfaceElevated,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                }}
-              >
-                <Icon size={20} color={colors.accent} />
-              </View>
-
-              <View style={{ flex: 1, gap: 4 }}>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                  <MonoLabel color={colors.accentSecondary}>{item.scopeBadge}</MonoLabel>
-                  <MonoLabel color={colors.textSecondary}>• {item.componentTag}</MonoLabel>
-                </View>
-                <SectionTitle>{item.title}</SectionTitle>
-                <BodyText small muted>
-                  {item.description}
-                </BodyText>
-              </View>
-
-              <ChevronRight size={20} color={colors.textSecondary} />
-            </SurfaceCard>
-          );
-        })}
+              overline={item.overline}
+              title={item.title}
+              subtitle={item.description}
+              icon={item.icon}
+              iconTone={item.tone}
+              onPress={() => go(item.route)}
+            />
+          ))}
+        </ListGroup>
       </View>
 
-      {/* Group 2: Works & Portfolio */}
-      <View style={{ gap: space[3] }}>
-        <View style={{ gap: 2 }}>
-          <MonoLabel color={colors.accent}>PORTFOLIO, ARTWORKS & WRITING</MonoLabel>
-          <BodyText small muted>
-            Controls case studies, posters, photography series, and journal entries
-          </BodyText>
-        </View>
+      {/* Group 2: About Me Page */}
+      <View style={{ gap: space[2] }}>
+        <SectionHeader title="About me (/about)" overline="Identity & Resume" />
+        <ListGroup>
+          {ABOUT_PAGE_SECTIONS.map((item) => (
+            <ListItem
+              key={item.route}
+              overline={item.overline}
+              title={item.title}
+              subtitle={item.description}
+              icon={item.icon}
+              iconTone={item.tone}
+              onPress={() => go(item.route)}
+            />
+          ))}
+        </ListGroup>
+      </View>
 
-        {PORTFOLIO_AND_WORKS_SECTIONS.map((item, idx) => {
-          const Icon = item.icon;
-          return (
-            <SurfaceCard
+      {/* Group 3: Portfolio & Writing */}
+      <View style={{ gap: space[2] }}>
+        <SectionHeader title="Portfolio & journal" overline="Works & Writing" />
+        <ListGroup>
+          {PORTFOLIO_AND_WORKS_SECTIONS.map((item, idx) => (
+            <ListItem
               key={`${item.title}-${idx}`}
-              onPress={() => router.push(item.route)}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: space[3],
-              }}
-            >
-              <View
-                style={{
-                  width: 42,
-                  height: 42,
-                  borderRadius: 12,
-                  backgroundColor: colors.surfaceElevated,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                }}
-              >
-                <Icon size={20} color={colors.accent} />
-              </View>
-
-              <View style={{ flex: 1, gap: 4 }}>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                  <MonoLabel color={colors.accentSecondary}>{item.scopeBadge}</MonoLabel>
-                  <MonoLabel color={colors.textSecondary}>• {item.componentTag}</MonoLabel>
-                </View>
-                <SectionTitle>{item.title}</SectionTitle>
-                <BodyText small muted>
-                  {item.description}
-                </BodyText>
-              </View>
-
-              <ChevronRight size={20} color={colors.textSecondary} />
-            </SurfaceCard>
-          );
-        })}
-      </View>
-
-      {/* Group 3: About Me Page */}
-      <View style={{ gap: space[3] }}>
-        <View style={{ gap: 2 }}>
-          <MonoLabel color={colors.accent}>ABOUT ME PAGE (/about)</MonoLabel>
-          <BodyText small muted>
-            Controls the personal narrative, bio photo, skills & tools grid, and career timeline
-          </BodyText>
-        </View>
-
-        {ABOUT_PAGE_SECTIONS.map((item) => {
-          const Icon = item.icon;
-          return (
-            <SurfaceCard
-              key={item.route}
-              onPress={() => router.push(item.route)}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: space[3],
-              }}
-            >
-              <View
-                style={{
-                  width: 42,
-                  height: 42,
-                  borderRadius: 12,
-                  backgroundColor: colors.surfaceElevated,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                }}
-              >
-                <Icon size={20} color={colors.accent} />
-              </View>
-
-              <View style={{ flex: 1, gap: 4 }}>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                  <MonoLabel color={colors.accentSecondary}>{item.scopeBadge}</MonoLabel>
-                  <MonoLabel color={colors.textSecondary}>• {item.componentTag}</MonoLabel>
-                </View>
-                <SectionTitle>{item.title}</SectionTitle>
-                <BodyText small muted>
-                  {item.description}
-                </BodyText>
-              </View>
-
-              <ChevronRight size={20} color={colors.textSecondary} />
-            </SurfaceCard>
-          );
-        })}
+              overline={item.overline}
+              title={item.title}
+              subtitle={item.description}
+              icon={item.icon}
+              iconTone={item.tone}
+              onPress={() => go(item.route)}
+            />
+          ))}
+        </ListGroup>
       </View>
 
       {/* Group 4: Contact & Footer */}
-      <View style={{ gap: space[3] }}>
-        <View style={{ gap: 2 }}>
-          <MonoLabel color={colors.accent}>CONTACT & INBOX (/contact)</MonoLabel>
-          <BodyText small muted>
-            Controls contact page options, response time note, and incoming client inquiries
-          </BodyText>
-        </View>
-
-        {CONTACT_AND_FOOTER_SECTIONS.map((item) => {
-          const Icon = item.icon;
-          return (
-            <SurfaceCard
+      <View style={{ gap: space[2] }}>
+        <SectionHeader title="Contact & footer" overline="Inquiries & Colophon" />
+        <ListGroup>
+          {CONTACT_AND_FOOTER_SECTIONS.map((item) => (
+            <ListItem
               key={item.route}
-              onPress={() => router.push(item.route)}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: space[3],
-              }}
-            >
-              <View
-                style={{
-                  width: 42,
-                  height: 42,
-                  borderRadius: 12,
-                  backgroundColor: colors.surfaceElevated,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                }}
-              >
-                <Icon size={20} color={colors.accent} />
-              </View>
-
-              <View style={{ flex: 1, gap: 4 }}>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                  <MonoLabel color={colors.accentSecondary}>{item.scopeBadge}</MonoLabel>
-                  <MonoLabel color={colors.textSecondary}>• {item.componentTag}</MonoLabel>
-                </View>
-                <SectionTitle>{item.title}</SectionTitle>
-                <BodyText small muted>
-                  {item.description}
-                </BodyText>
-              </View>
-
-              <ChevronRight size={20} color={colors.textSecondary} />
-            </SurfaceCard>
-          );
-        })}
+              overline={item.overline}
+              title={item.title}
+              subtitle={item.description}
+              icon={item.icon}
+              iconTone={item.tone}
+              onPress={() => go(item.route)}
+            />
+          ))}
+        </ListGroup>
       </View>
     </ScreenScaffold>
   );
