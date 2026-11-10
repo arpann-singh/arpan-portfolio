@@ -107,6 +107,13 @@ export default function DiagnosticsScreen(): React.JSX.Element {
     detail: `${E2EE_PROTOCOL_VERSION} · https://arpan.page`,
   });
 
+  const [imgbbParityProbe, setImgbbParityProbe] = useState<ProbeCardState>({
+    status: 'idle',
+    latencyMs: null,
+    headline: 'Waiting to verify shared DB & ImgBB…',
+    detail: 'Android Admin API ↔ Public Website API ↔ ImgBB',
+  });
+
   const [liveSummary, setLiveSummary] = useState<DashboardSummary | null>(null);
 
   const projectId = env.EXPO_PUBLIC_FIREBASE_PROJECT_ID || 'portfolio-arpan';
@@ -135,6 +142,11 @@ export default function DiagnosticsScreen(): React.JSX.Element {
       ...prev,
       status: 'running',
       headline: 'Verifying E2EE AEAD & https://arpan.page…',
+    }));
+    setImgbbParityProbe((prev) => ({
+      ...prev,
+      status: 'running',
+      headline: 'Checking ImgBB & Website DB parity…',
     }));
 
     // 1. Probe Firebase Auth REST API (identitytoolkit.googleapis.com)
@@ -240,47 +252,30 @@ export default function DiagnosticsScreen(): React.JSX.Element {
       });
     }
 
-    // 4. Probe Live Firestore Admin SDK Read (/admin/dashboard)
+    // 4. Probe Live Firestore Admin SDK Read (/admin/dashboard via E2EE client)
+    let fetchedSummary: DashboardSummary | null = null;
     if (bridgeResult.ok) {
       const sdkStart = Date.now();
       try {
-        const token = user?.idToken || 'demo-admin-token';
-        const dashRes = await fetch(`${bridgeResult.url}/admin/dashboard`, {
-          method: 'GET',
-          headers: {
-            Accept: 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-        });
+        const summary = await api.getDashboard();
         const sdkLatency = Math.max(1, Date.now() - sdkStart);
-        if (dashRes.ok) {
-          const payload = (await dashRes.json()) as { data?: DashboardSummary };
-          const summary = payload.data ?? null;
-          setLiveSummary(summary);
-          const totalDocs = summary
-            ? summary.content.projects.published +
-              summary.content.projects.draft +
-              summary.content.graphic_design.published +
-              summary.content.graphic_design.draft +
-              summary.content.photography.published +
-              summary.content.photography.draft +
-              summary.content.blog_posts.published +
-              summary.content.blog_posts.draft
-            : 0;
-          setAdminSdkProbe({
-            status: 'ok',
-            latencyMs: sdkLatency,
-            headline: `Live Firestore Sync Active (${totalDocs} portfolio docs)`,
-            detail: `Verified read/write connection to ${projectId} via Admin SDK`,
-          });
-        } else {
-          setAdminSdkProbe({
-            status: 'error',
-            latencyMs: sdkLatency,
-            headline: `Firestore Admin Query Failed (HTTP ${dashRes.status})`,
-            detail: 'Check backend service-account.json and admin authorization',
-          });
-        }
+        fetchedSummary = summary;
+        setLiveSummary(summary);
+        const totalDocs =
+          summary.content.projects.published +
+          summary.content.projects.draft +
+          summary.content.graphic_design.published +
+          summary.content.graphic_design.draft +
+          summary.content.photography.published +
+          summary.content.photography.draft +
+          summary.content.blog_posts.published +
+          summary.content.blog_posts.draft;
+        setAdminSdkProbe({
+          status: 'ok',
+          latencyMs: sdkLatency,
+          headline: `Live Firestore Sync Active (${totalDocs} portfolio docs)`,
+          detail: `Verified E2EE read/write connection to ${projectId} via Admin SDK`,
+        });
       } catch (err) {
         setAdminSdkProbe({
           status: 'error',
@@ -290,9 +285,9 @@ export default function DiagnosticsScreen(): React.JSX.Element {
         });
       }
     } else {
-      // Fallback summary from api client
       try {
         const fallbackSummary = await api.getDashboard();
+        fetchedSummary = fallbackSummary;
         setLiveSummary(fallbackSummary);
       } catch {
         // ignore
@@ -343,6 +338,60 @@ export default function DiagnosticsScreen(): React.JSX.Element {
         latencyMs: Math.max(1, Date.now() - e2eeStart),
         headline: 'E2EE Verification Failed',
         detail: err instanceof Error ? err.message : 'E2EE cipher error',
+      });
+    }
+
+    // 6. Probe Shared Database (Android ↔ Public Website) & ImgBB Media Pipeline Parity
+    const parityStart = Date.now();
+    try {
+      const capabilities = await api.media.getCapabilities();
+      if (bridgeResult.ok) {
+        const [adminProfileDoc, pubSiteRes] = await Promise.all([
+          api.singleton('profile').get(),
+          fetch(`${bridgeResult.url}/public/site`, {
+            method: 'GET',
+            headers: { Accept: 'application/json' },
+          }),
+        ]);
+        const pubSiteJson = (await pubSiteRes.json()) as {
+          data?: { profile?: { displayName?: string } };
+        };
+        const adminName =
+          adminProfileDoc.published?.displayName ?? adminProfileDoc.draft.displayName;
+        const pubName = pubSiteJson.data?.profile?.displayName ?? '';
+        const parityLatency = Math.max(1, Date.now() - parityStart);
+        const mediaCount = fetchedSummary?.mediaAssets ?? 0;
+        const projectCount = fetchedSummary?.content.projects.published ?? 0;
+
+        if (pubSiteRes.ok && adminName === pubName) {
+          setImgbbParityProbe({
+            status: 'ok',
+            latencyMs: parityLatency,
+            headline: `Synced · Same DB (${projectId}) & ImgBB (${capabilities.provider.toUpperCase()})`,
+            detail: `Profile "${adminName}" · ${projectCount} projects · ${mediaCount} ImgBB assets shared with https://arpan.page`,
+          });
+        } else {
+          setImgbbParityProbe({
+            status: 'warn',
+            latencyMs: parityLatency,
+            headline: `ImgBB (${capabilities.provider}) Active · Public site check HTTP ${pubSiteRes.status}`,
+            detail: `${mediaCount} ImgBB media assets in ${projectId}`,
+          });
+        }
+      } else {
+        setImgbbParityProbe({
+          status: 'warn',
+          latencyMs: Math.max(1, Date.now() - parityStart),
+          headline: `ImgBB Adapter (${capabilities.provider}) Configured`,
+          detail: 'Connect to backend bridge above to verify live website parity',
+        });
+      }
+    } catch (err) {
+      setImgbbParityProbe({
+        status: 'error',
+        latencyMs: Math.max(1, Date.now() - parityStart),
+        headline: 'ImgBB & Parity Check Failed',
+        detail: err instanceof Error ? err.message : 'Unable to query media capabilities',
       });
     }
 
@@ -515,9 +564,9 @@ export default function DiagnosticsScreen(): React.JSX.Element {
         />
       </SurfaceCard>
 
-      {/* 5 Live Probe Cards */}
+      {/* 6 Live Probe Cards */}
       <View style={{ gap: space[3] }}>
-        <SectionHeader title="Real-time service & security probes" overline="5-Stage Health Check" />
+        <SectionHeader title="Real-time service & security probes" overline="6-Stage Health Check" />
 
         {/* Probe 1: Firebase Auth */}
         <SurfaceCard style={{ gap: space[2] }}>
@@ -584,6 +633,21 @@ export default function DiagnosticsScreen(): React.JSX.Element {
           </View>
           <Text style={{ ...type.bodyMd, color: md.onSurface }}>{e2eeProbe.headline}</Text>
           <Text style={{ ...type.bodySm, color: md.onSurfaceVariant }}>{e2eeProbe.detail}</Text>
+        </SurfaceCard>
+
+        {/* Probe 6: Shared Database & ImgBB Parity */}
+        <SurfaceCard style={{ gap: space[2] }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+              <IconTile icon={Globe} tone="tertiary" size={34} />
+              <Text style={{ ...type.titleSm, color: md.onSurface }}>6. Shared DB & ImgBB Parity</Text>
+            </View>
+            {renderProbeStatusBadge(imgbbParityProbe)}
+          </View>
+          <Text style={{ ...type.bodyMd, color: md.onSurface }}>{imgbbParityProbe.headline}</Text>
+          <Text style={{ ...type.bodySm, color: md.onSurfaceVariant }}>
+            {imgbbParityProbe.detail}
+          </Text>
         </SurfaceCard>
       </View>
 

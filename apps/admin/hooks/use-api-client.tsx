@@ -76,16 +76,24 @@ export async function probeBackendEndpoint(
       };
     }
     const json = (await response.json()) as {
+      ok?: boolean;
       status?: string;
       service?: string;
       timestamp?: string;
+      data?: {
+        status?: string;
+        service?: string;
+      };
     };
+    const isHealthy = Boolean(
+      json.ok === true || json.status === 'ok' || json.data?.status === 'ok',
+    );
     return {
       url: cleanUrl,
-      ok: json.status === 'ok',
+      ok: isHealthy,
       status: response.status,
       latencyMs,
-      service: json.service,
+      service: json.service ?? json.data?.service ?? '@studio/functions',
       timestamp: json.timestamp,
     };
   } catch (err) {
