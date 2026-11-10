@@ -150,6 +150,7 @@ export function AdminRuntimeProvider({
     };
     addUnique(customApiUrl);
     addUnique(DEFAULT_LAN_API_URL);
+    addUnique('http://localhost:5001/portfolio-arpan/us-central1/api');
     addUnique(env.EXPO_PUBLIC_API_BASE_URL);
     return list;
   }, [customApiUrl, env.EXPO_PUBLIC_API_BASE_URL]);

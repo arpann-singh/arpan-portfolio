@@ -18,7 +18,10 @@ const httpsUrl = z
     (value) =>
       value.startsWith('https://') ||
       value.startsWith('http://localhost') ||
-      value.startsWith('http://127.0.0.1'),
+      value.startsWith('http://127.0.0.1') ||
+      value.startsWith('http://192.168.') ||
+      value.startsWith('http://10.') ||
+      value.startsWith('http://172.'),
     {
       message: 'must be an https:// URL (http is only allowed for localhost)',
     },
