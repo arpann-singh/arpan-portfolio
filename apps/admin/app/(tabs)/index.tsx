@@ -6,6 +6,7 @@ import {
   BookOpen,
   Briefcase,
   Camera,
+  Database,
   ExternalLink,
   Eye,
   Globe,
@@ -14,11 +15,9 @@ import {
   Inbox,
   LogOut,
   Mail,
-  Moon,
   Palette,
   PenTool,
   Plus,
-  Sun,
   User,
 } from 'lucide-react-native';
 import { useCmsTheme } from '@/hooks/use-cms-theme';
@@ -141,15 +140,16 @@ function greetingForHour(hour: number): string {
 }
 
 export default function DashboardScreen(): React.JSX.Element {
-  const { md, shape, type, preference, resolvedMode, setPreference, space } = useCmsTheme();
+  const { md, shape, type, preference, setPreference, space } = useCmsTheme();
   const session = useAdminSession();
-  const { api, env } = useAdminRuntime();
+  const { api, env, connectionStatus, lastLatencyMs } = useAdminRuntime();
   const router = useRouter();
   const dashboardQuery = useDashboardQuery();
 
   const summary = dashboardQuery.data;
   const admin = session.status === 'authorized' ? session.admin : null;
   const isDemo = env.EXPO_PUBLIC_DEV_DEMO_MODE === 'true';
+  const isFirestoreConnected = connectionStatus === 'connected';
   const displayName = admin?.displayName ?? admin?.email?.split('@')[0] ?? 'Studio';
   const firstName = displayName.split(' ')[0] ?? displayName;
   const initial = (firstName.charAt(0) || 'S').toUpperCase();
@@ -171,32 +171,19 @@ export default function DashboardScreen(): React.JSX.Element {
       refreshing={dashboardQuery.isRefetching}
       onRefresh={() => void dashboardQuery.refetch()}
       rightSlot={
-        <>
-          <IconButton
-            icon={
-              resolvedMode === 'dark' ? (
-                <Sun size={20} color={md.onSurfaceVariant} />
-              ) : (
-                <Moon size={20} color={md.onSurfaceVariant} />
-              )
-            }
-            onPress={() => setPreference(resolvedMode === 'dark' ? 'light' : 'dark')}
-            accessibilityLabel="Toggle light or dark theme"
-          />
-          <View
-            accessibilityLabel={`Signed in as ${displayName}`}
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 18,
-              backgroundColor: md.tertiaryContainer,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Text style={{ ...type.titleSm, color: md.onTertiaryContainer }}>{initial}</Text>
-          </View>
-        </>
+        <View
+          accessibilityLabel={`Signed in as ${displayName}`}
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: 18,
+            backgroundColor: md.tertiaryContainer,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Text style={{ ...type.titleSm, color: md.onTertiaryContainer }}>{initial}</Text>
+        </View>
       }
     >
       {/* Hero status card */}
@@ -213,9 +200,20 @@ export default function DashboardScreen(): React.JSX.Element {
               backgroundColor: md.surface,
             }}
           >
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: md.success }} />
+            <View
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: 4,
+                backgroundColor: isFirestoreConnected ? md.success : md.warning,
+              }}
+            />
             <Text style={{ ...type.labelMd, color: md.onSurface }}>
-              {isDemo ? 'Demo mode' : 'Site is live'}
+              {isFirestoreConnected
+                ? `Firestore Live${lastLatencyMs ? ` · ${lastLatencyMs}ms` : ''}`
+                : connectionStatus === 'checking'
+                  ? 'Connecting to Firestore…'
+                  : 'Offline fallback'}
             </Text>
           </View>
           {admin ? <StatusPill status={admin.role} /> : null}
@@ -248,6 +246,26 @@ export default function DashboardScreen(): React.JSX.Element {
           />
         </View>
       </SurfaceCard>
+
+      {/* Live Firebase & Firestore Diagnostics + Quick Theme Card */}
+      <ListGroup>
+        <ListItem
+          overline={
+            isFirestoreConnected
+              ? 'FIREBASE & FIRESTORE · CONNECTED'
+              : 'FIREBASE & FIRESTORE · DIAGNOSTICS'
+          }
+          title="Firebase & Cloud Firestore Diagnostics"
+          subtitle={
+            isFirestoreConnected
+              ? `Live connection verified to portfolio-arpan (${lastLatencyMs ?? 1} ms). Tap to inspect probes.`
+              : 'Tap to verify Firebase Auth, Cloud Firestore REST, and USB/LAN bridge.'
+          }
+          icon={Database}
+          iconTone={isFirestoreConnected ? 'primary' : 'tertiary'}
+          onPress={() => go('/(tabs)/studio/diagnostics')}
+        />
+      </ListGroup>
 
       {/* Stats carousel */}
       <ScrollView

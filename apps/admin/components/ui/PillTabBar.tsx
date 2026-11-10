@@ -30,14 +30,24 @@ interface TabRoute {
   state?: { index?: number | undefined } | undefined;
 }
 
+interface TabEmitter {
+  emit: (event: {
+    type: 'tabPress' | 'tabLongPress';
+    target: string;
+    canPreventDefault?: boolean;
+  }) => { defaultPrevented?: boolean };
+}
+
 export interface PillTabBarProps {
   state: { index: number; routes: TabRoute[] };
-  navigation: {
-    emit: (event: { type: 'tabPress' | 'tabLongPress'; target: string; canPreventDefault?: boolean }) => {
-      defaultPrevented?: boolean;
-    };
-    navigate: (name: string, params?: object) => void;
-  };
+  /** Expo Router 58 / React Navigation v8 bottom-tabs passes `emitter` and `navigateToTab`. */
+  emitter?: TabEmitter | undefined;
+  navigateToTab?: ((routeKey: string) => void) | undefined;
+  /** Legacy React Navigation v7 fallback. */
+  navigation?: {
+    emit?: TabEmitter['emit'];
+    navigate?: (name: string, params?: object) => void;
+  } | undefined;
 }
 
 function PillTabItem({
@@ -55,23 +65,29 @@ function PillTabItem({
 }): React.JSX.Element {
   const { md, shape, type } = useCmsTheme();
   const progress = useRef(new Animated.Value(focused ? 1 : 0)).current;
-  const meta = TAB_META[route.name] ?? { label: route.name, a11y: route.name, icon: LayoutDashboard };
+  const meta = TAB_META[route.name] ?? {
+    label: route.name,
+    a11y: route.name,
+    icon: LayoutDashboard,
+  };
   const Icon = meta.icon;
 
   useEffect(() => {
     Animated.spring(progress, {
       toValue: focused ? 1 : 0,
-      useNativeDriver: false,
-      friction: 9,
-      tension: 90,
+      useNativeDriver: true,
+      friction: 8,
+      tension: 100,
     }).start();
   }, [focused, progress]);
 
-  const flexGrow = progress.interpolate({ inputRange: [0, 1], outputRange: [1, 2.6] });
-  const indicatorScale = progress.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] });
+  const indicatorScale = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.72, 1],
+  });
 
   return (
-    <Animated.View style={{ flexGrow, flexBasis: 0 }}>
+    <View style={{ flex: focused ? 1.85 : 1 }}>
       <Pressable
         onPress={onPress}
         onLongPress={onLongPress}
@@ -80,7 +96,7 @@ function PillTabItem({
         accessibilityState={{ selected: focused }}
         android_ripple={{ color: md.ripple, borderless: false }}
         style={{
-          height: 52,
+          height: 50,
           borderRadius: shape.full,
           overflow: 'hidden',
           alignItems: 'center',
@@ -91,21 +107,29 @@ function PillTabItem({
           pointerEvents="none"
           style={{
             position: 'absolute',
-            top: 0,
-            bottom: 0,
-            left: 0,
-            right: 0,
+            top: 2,
+            bottom: 2,
+            left: 2,
+            right: 2,
             borderRadius: shape.full,
             backgroundColor: md.primaryContainer,
             opacity: progress,
-            transform: [{ scaleX: indicatorScale }],
+            transform: [{ scaleX: indicatorScale }, { scaleY: indicatorScale }],
           }}
         />
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10 }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 6,
+            paddingHorizontal: 10,
+          }}
+        >
           <View>
             <Icon
-              size={22}
-              strokeWidth={focused ? 2.3 : 1.9}
+              size={20}
+              strokeWidth={focused ? 2.4 : 1.9}
               color={focused ? md.onPrimaryContainer : md.onSurfaceVariant}
             />
             {badge > 0 ? (
@@ -132,27 +156,28 @@ function PillTabItem({
             ) : null}
           </View>
           {focused ? (
-            <Animated.Text
+            <Text
               numberOfLines={1}
-              style={{ ...type.labelLg, color: md.onPrimaryContainer, opacity: progress }}
+              style={{ ...type.labelMd, color: md.onPrimaryContainer, fontWeight: '700' }}
             >
               {meta.label}
-            </Animated.Text>
+            </Text>
           ) : null}
         </View>
       </Pressable>
-    </Animated.View>
+    </View>
   );
 }
 
 /**
  * Floating pill-shaped Material 3 navigation bar.
  * - Active destination expands into a tonal pill with its label; others stay icon-only.
- * - Slides away while the keyboard is open and on nested detail/editor screens,
- *   giving editors the full screen (they all have a back button).
+ * - Slides away while the keyboard is open and on nested detail/editor screens.
  */
 export function PillTabBar({
   state,
+  emitter,
+  navigateToTab,
   navigation,
   unreadCount = 0,
 }: PillTabBarProps & { unreadCount?: number }): React.JSX.Element {
@@ -186,14 +211,43 @@ export function PillTabBar({
 
   const translateY = hideAnim.interpolate({ inputRange: [0, 1], outputRange: [0, 140] });
 
+  const handleTabPress = (route: TabRoute, focused: boolean) => {
+    const emitFn = emitter?.emit ?? navigation?.emit;
+    const event = emitFn
+      ? emitFn({
+          type: 'tabPress',
+          target: route.key,
+          canPreventDefault: true,
+        })
+      : { defaultPrevented: false };
+
+    if (!focused && !event?.defaultPrevented) {
+      if (typeof navigateToTab === 'function') {
+        navigateToTab(route.key);
+      } else if (typeof navigation?.navigate === 'function') {
+        navigation.navigate(route.name, route.params);
+      }
+    }
+  };
+
+  const handleTabLongPress = (route: TabRoute) => {
+    const emitFn = emitter?.emit ?? navigation?.emit;
+    if (emitFn) {
+      emitFn({
+        type: 'tabLongPress',
+        target: route.key,
+      });
+    }
+  };
+
   return (
     <Animated.View
       pointerEvents={hidden ? 'none' : 'box-none'}
       style={{
         position: 'absolute',
-        left: space[4],
-        right: space[4],
-        bottom: Math.max(insets.bottom, space[2]) + space[3],
+        left: space[3],
+        right: space[3],
+        bottom: Math.max(insets.bottom, space[2]) + space[2],
         transform: [{ translateY }],
         opacity: hideAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
       }}
@@ -203,17 +257,18 @@ export function PillTabBar({
         style={{
           flexDirection: 'row',
           alignItems: 'center',
-          gap: 2,
-          padding: 8,
+          gap: 4,
+          paddingHorizontal: 8,
+          paddingVertical: 6,
           borderRadius: shape.full,
           backgroundColor: md.surfaceContainerHigh,
           borderWidth: 1,
           borderColor: md.outlineVariant,
           shadowColor: md.shadow,
           shadowOffset: { width: 0, height: 8 },
-          shadowOpacity: 0.22,
+          shadowOpacity: 0.24,
           shadowRadius: 20,
-          elevation: 10,
+          elevation: 12,
         }}
       >
         {state.routes.map((route, index) => {
@@ -224,17 +279,8 @@ export function PillTabBar({
               route={route}
               focused={focused}
               badge={route.name === 'inbox' ? unreadCount : 0}
-              onPress={() => {
-                const event = navigation.emit({
-                  type: 'tabPress',
-                  target: route.key,
-                  canPreventDefault: true,
-                });
-                if (!focused && !event.defaultPrevented) {
-                  navigation.navigate(route.name, route.params);
-                }
-              }}
-              onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
+              onPress={() => handleTabPress(route, focused)}
+              onLongPress={() => handleTabLongPress(route)}
             />
           );
         })}

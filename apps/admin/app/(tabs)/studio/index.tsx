@@ -7,6 +7,7 @@ import {
   Camera,
   Compass,
   Crosshair,
+  Database,
   GraduationCap,
   Home,
   Image as ImageIcon,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react-native';
 import { useCmsTheme } from '@/hooks/use-cms-theme';
 import { useAdminSession } from '@/hooks/use-admin-session';
+import { useAdminRuntime } from '@/hooks/use-api-client';
 import {
   CmsButton,
   ListGroup,
@@ -166,6 +168,7 @@ const CONTACT_AND_FOOTER_SECTIONS: readonly SiteSectionLink[] = [
 export default function StudioHubScreen(): React.JSX.Element {
   const { md, space, type } = useCmsTheme();
   const session = useAdminSession();
+  const { connectionStatus, lastLatencyMs } = useAdminRuntime();
   const router = useRouter();
   const go = (route: string) => router.push(route as never);
 
@@ -200,6 +203,22 @@ export default function StudioHubScreen(): React.JSX.Element {
           onPress={() => go('/(tabs)/inspector')}
         />
       </SurfaceCard>
+
+      {/* Firebase & Firestore Diagnostics Link */}
+      <ListGroup>
+        <ListItem
+          overline={
+            connectionStatus === 'connected'
+              ? `FIREBASE & FIRESTORE · LIVE (${lastLatencyMs ?? 1} MS)`
+              : 'FIREBASE & FIRESTORE · DIAGNOSTICS'
+          }
+          title="Firebase & Cloud Firestore Diagnostics"
+          subtitle="Check live connection to portfolio-arpan, inspect latency, and configure USB/LAN bridge."
+          icon={Database}
+          iconTone={connectionStatus === 'connected' ? 'primary' : 'tertiary'}
+          onPress={() => go('/(tabs)/studio/diagnostics')}
+        />
+      </ListGroup>
 
       {/* Group 1: Homepage & Global Chrome */}
       <View style={{ gap: space[2] }}>

@@ -12,7 +12,7 @@ import {
   type KeyboardTypeOptions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AlertTriangle, ArrowLeft, Check, Plus, Wand2, X } from 'lucide-react-native';
+import { AlertTriangle, ArrowLeft, Check, Moon, Plus, Sun, Wand2, X } from 'lucide-react-native';
 import { useCmsTheme } from '@/hooks/use-cms-theme';
 import { slugifyTitle } from '@/services/cms-helpers';
 import type { ValidationIssue } from '@/services/contracts';
@@ -33,6 +33,7 @@ export function ScreenScaffold({
   footerSlot,
   refreshing = false,
   onRefresh,
+  showThemeToggle = true,
   children,
 }: {
   title: string;
@@ -42,9 +43,10 @@ export function ScreenScaffold({
   footerSlot?: React.ReactNode | undefined;
   refreshing?: boolean | undefined;
   onRefresh?: (() => void) | undefined;
+  showThemeToggle?: boolean | undefined;
   children: React.ReactNode;
 }): React.JSX.Element {
-  const { md, space, type } = useCmsTheme();
+  const { md, space, type, resolvedMode, setPreference } = useCmsTheme();
   const insets = useSafeAreaInsets();
   const scrollY = useRef(new Animated.Value(0)).current;
 
@@ -106,11 +108,33 @@ export function ScreenScaffold({
           >
             {title}
           </Animated.Text>
-          {rightSlot ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], paddingRight: space[2] }}>
-              {rightSlot}
-            </View>
-          ) : null}
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: space[2],
+              paddingRight: space[2],
+            }}
+          >
+            {showThemeToggle ? (
+              <IconButton
+                icon={
+                  resolvedMode === 'dark' ? (
+                    <Sun size={18} color={md.onSecondaryContainer} />
+                  ) : (
+                    <Moon size={18} color={md.onSecondaryContainer} />
+                  )
+                }
+                onPress={() => setPreference(resolvedMode === 'dark' ? 'light' : 'dark')}
+                accessibilityLabel={
+                  resolvedMode === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'
+                }
+                variant="tonal"
+                size={38}
+              />
+            ) : null}
+            {rightSlot}
+          </View>
         </View>
       </View>
 
