@@ -50,7 +50,12 @@ export function getProductionHttpHandler(): WebRequestHandler {
   const repo = new FirestoreRepositoryAdapter(db);
   const tokenVerifier =
     env.AUTH_PROVIDER === 'firebase' || !env.CLERK_SECRET_KEY
-      ? new FirebaseAuthTokenVerifier({ app, projectId: env.FIREBASE_PROJECT_ID })
+      ? new FirebaseAuthTokenVerifier({
+          app,
+          projectId: env.FIREBASE_PROJECT_ID,
+          allowDemoToken: env.APP_ENV !== 'production',
+          serverSigningSecret: env.PREVIEW_SECRET,
+        })
       : new ClerkSdkTokenVerifier({
           secretKey: env.CLERK_SECRET_KEY,
           jwtKey: env.CLERK_JWT_KEY,

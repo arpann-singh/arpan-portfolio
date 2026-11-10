@@ -4,6 +4,13 @@ import type {
   ApiResponse,
   ValidationIssue,
 } from '@studio/shared-types';
+import {
+  decryptE2EEPayload,
+  deriveChannelKey,
+  encryptE2EEPayload,
+  isE2EEEnvelope,
+  signStudioRequestHeaders,
+} from './e2ee.js';
 
 export class PortfolioApiError extends Error {
   readonly status: number;
@@ -24,10 +31,15 @@ export class PortfolioApiError extends Error {
 export interface TransportOptions {
   baseUrl: string;
   fetchImpl?: typeof fetch;
-  /** Async bearer-token provider (e.g. Clerk `getToken()`). */
+  /** Async bearer-token provider (e.g. Firebase ID token). */
   getToken?: () => Promise<string | null>;
   /** Extra static or dynamic headers merged into every request. */
   defaultHeaders?: Record<string, string>;
+  /**
+   * Enables End-to-End Encrypted (E2EE) request/response envelopes and HMAC-SHA256
+   * request signing. Defaults to true for live network transport (`!fetchImpl`).
+   */
+  e2ee?: boolean;
   /**
    * Optional hook allowing framework hosts (such as Next.js Server Components) to attach
    * `next: { tags, revalidate }` or `cache` directives to `RequestInit` without coupling
@@ -73,10 +85,12 @@ export function createHttpTransport(options: TransportOptions) {
   if (typeof fetchFn !== 'function') {
     throw new Error('No global fetch implementation available; pass fetchImpl explicitly.');
   }
+  const useE2EE = options.e2ee ?? !options.fetchImpl;
 
   return async function request<T>(path: string, call: RequestCallOptions = {}): Promise<T> {
     const method = call.method ?? 'GET';
-    const url = buildUrl(options.baseUrl, path, call.query);
+    const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+    const url = buildUrl(options.baseUrl, normalizedPath, call.query);
 
     const headers: Record<string, string> = {
       Accept: 'application/json',
@@ -84,24 +98,46 @@ export function createHttpTransport(options: TransportOptions) {
       ...call.headers,
     };
 
+    let bearerToken: string | null = null;
     if (options.getToken) {
-      const token = await options.getToken();
-      if (token) {
-        headers.Authorization = `Bearer ${token}`;
+      bearerToken = await options.getToken();
+      if (bearerToken) {
+        headers.Authorization = `Bearer ${bearerToken}`;
       }
     }
 
+    const channelKey = deriveChannelKey(bearerToken);
+
     let requestBody: BodyInit | undefined;
+    let serializedBodyText = '';
+
     if (call.formData) {
       requestBody = call.formData;
     } else if (call.body !== undefined) {
       headers['Content-Type'] = 'application/json';
-      requestBody = JSON.stringify(call.body);
+      const payloadToSerialize = useE2EE
+        ? encryptE2EEPayload(call.body, channelKey)
+        : call.body;
+      serializedBodyText = JSON.stringify(payloadToSerialize);
+      requestBody = serializedBodyText;
+    }
+
+    if (useE2EE) {
+      const signedHeaders = signStudioRequestHeaders({
+        method,
+        path: normalizedPath,
+        bodyText: serializedBodyText,
+        bearerToken,
+      });
+      Object.assign(headers, signedHeaders);
+      if (normalizedPath.startsWith('/admin')) {
+        headers['x-studio-e2ee-mode'] = 'full';
+      }
     }
 
     const hostExtras = options.decorateRequestInit?.({
       method,
-      path,
+      path: normalizedPath,
       cacheTags: call.cacheTags,
     });
 
@@ -144,6 +180,10 @@ export function createHttpTransport(options: TransportOptions) {
               details: null,
             };
       throw new PortfolioApiError(response.status, errorBody);
+    }
+
+    if (isE2EEEnvelope(parsed.data)) {
+      return decryptE2EEPayload<T>(parsed.data, channelKey);
     }
 
     return parsed.data;

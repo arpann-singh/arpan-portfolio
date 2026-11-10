@@ -8,10 +8,16 @@
  */
 export {
   COLLECTION_ROUTE_SEGMENTS,
+  E2EE_PROTOCOL_VERSION,
   SINGLETON_ROUTE_SEGMENTS,
   PortfolioApiError,
   createAdminApiClient,
+  decryptE2EEPayload,
+  deriveChannelKey,
+  encryptE2EEPayload,
+  isE2EEEnvelope,
   type AdminApiClient,
+  type E2EEEnvelope,
 } from '@studio/api-client';
 export {
   ADMIN_NATIVE_TYPE_SCALE,

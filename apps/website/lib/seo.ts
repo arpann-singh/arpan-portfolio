@@ -10,7 +10,7 @@ import type {
 } from '@studio/shared-types';
 
 export function getCanonicalSiteUrl(): string {
-  const raw = process.env.NEXT_PUBLIC_SITE_URL?.trim() || 'http://localhost:3000';
+  const raw = process.env.NEXT_PUBLIC_SITE_URL?.trim() || 'https://arpan.page';
   return raw.replace(/\/+$/, '');
 }
 

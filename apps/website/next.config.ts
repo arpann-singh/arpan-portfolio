@@ -60,7 +60,7 @@ const nextConfig: NextConfig = {
       "connect-src 'self' https:",
       "media-src 'self' https: data: blob:",
       "frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://www.figma.com",
-      "frame-ancestors 'self' http://localhost:8081 http://localhost:3000 http://127.0.0.1:8081 http://127.0.0.1:3000",
+      "frame-ancestors 'self' https://arpan.page https://www.arpan.page http://localhost:8081 http://localhost:3000 http://127.0.0.1:8081 http://127.0.0.1:3000",
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",

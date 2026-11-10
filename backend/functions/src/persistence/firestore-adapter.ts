@@ -19,7 +19,28 @@ import {
   type SingletonMap,
 } from '@studio/shared-types';
 import { Errors } from '../errors.js';
+import { decryptFieldAes256Gcm, encryptFieldAes256Gcm } from '../security/crypto.js';
 import type { PortfolioRepositoryPort, RateLimitDecision } from './repository-port.js';
+
+function encryptContactRecord(record: ContactMessageRecord): ContactMessageRecord {
+  return {
+    ...record,
+    name: encryptFieldAes256Gcm(record.name),
+    email: encryptFieldAes256Gcm(record.email),
+    subject: encryptFieldAes256Gcm(record.subject),
+    message: encryptFieldAes256Gcm(record.message),
+  };
+}
+
+function decryptContactRecord(record: ContactMessageRecord): ContactMessageRecord {
+  return {
+    ...record,
+    name: decryptFieldAes256Gcm(record.name),
+    email: decryptFieldAes256Gcm(record.email),
+    subject: decryptFieldAes256Gcm(record.subject),
+    message: decryptFieldAes256Gcm(record.message),
+  };
+}
 
 /** Recursively normalizes Firestore `Timestamp` instances to ISO-8601 UTC strings and strips `undefined`. */
 function normalizeFromFirestore<T>(value: unknown): T {
@@ -402,7 +423,7 @@ export class FirestoreRepositoryAdapter implements PortfolioRepositoryPort {
     await this.db
       .collection(COLLECTIONS.contactMessages)
       .doc(record.id)
-      .create(toFirestoreRecord(record));
+      .create(toFirestoreRecord(encryptContactRecord(record)));
   }
 
   public async getContactRecord(id: DocumentId): Promise<ContactMessageRecord | null> {
@@ -410,7 +431,9 @@ export class FirestoreRepositoryAdapter implements PortfolioRepositoryPort {
     if (!snap.exists) {
       return null;
     }
-    return normalizeFromFirestore<ContactMessageRecord>({ id: snap.id, ...snap.data() });
+    return decryptContactRecord(
+      normalizeFromFirestore<ContactMessageRecord>({ id: snap.id, ...snap.data() }),
+    );
   }
 
   public async listContactRecords(): Promise<ContactMessageRecord[]> {
@@ -419,7 +442,7 @@ export class FirestoreRepositoryAdapter implements PortfolioRepositoryPort {
       .orderBy('createdAt', 'desc')
       .get();
     return snaps.docs.map((d) =>
-      normalizeFromFirestore<ContactMessageRecord>({ id: d.id, ...d.data() }),
+      decryptContactRecord(normalizeFromFirestore<ContactMessageRecord>({ id: d.id, ...d.data() })),
     );
   }
 
@@ -435,7 +458,9 @@ export class FirestoreRepositoryAdapter implements PortfolioRepositoryPort {
     }
     await ref.update({ status, updatedAt: isoNow });
     const updated = await ref.get();
-    return normalizeFromFirestore<ContactMessageRecord>({ id: updated.id, ...updated.data() });
+    return decryptContactRecord(
+      normalizeFromFirestore<ContactMessageRecord>({ id: updated.id, ...updated.data() }),
+    );
   }
 
   public async deleteContactRecord(id: DocumentId): Promise<boolean> {

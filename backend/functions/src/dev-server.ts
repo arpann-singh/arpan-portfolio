@@ -85,6 +85,8 @@ if (credPath) {
 const tokenVerifier = new FirebaseAuthTokenVerifier({
   app,
   projectId: env.FIREBASE_PROJECT_ID,
+  allowDemoToken: env.APP_ENV !== 'production',
+  serverSigningSecret: env.PREVIEW_SECRET,
 });
 
 const adminAuthorizer = new FirebaseAdminAuthorizer({
@@ -116,7 +118,14 @@ const router = createPortfolioHttpHandler({
   service,
   tokenVerifier,
   adminAuthorizer,
-  allowedOrigins: ['http://localhost:3000', 'http://localhost:8081', 'http://127.0.0.1:3000', 'http://127.0.0.1:8081'],
+  allowedOrigins: [
+    'https://arpan.page',
+    'https://www.arpan.page',
+    'http://localhost:3000',
+    'http://localhost:8081',
+    'http://127.0.0.1:3000',
+    'http://127.0.0.1:8081',
+  ],
 });
 
 const bridge = createFirebaseHttpsBridge(() => router);

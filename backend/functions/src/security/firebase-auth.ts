@@ -8,10 +8,13 @@ import type {
   TokenVerifierPort,
   VerifiedIdentity,
 } from '../ports.js';
+import { verifyHmacSha256Signature } from './crypto.js';
 
 export interface FirebaseVerifierConfig {
   app: App;
   projectId?: string | undefined;
+  allowDemoToken?: boolean | undefined;
+  serverSigningSecret?: string | undefined;
 }
 
 /**
@@ -21,9 +24,16 @@ export interface FirebaseVerifierConfig {
  */
 export class FirebaseAuthTokenVerifier implements TokenVerifierPort {
   private readonly app: App;
+  private readonly allowDemoToken: boolean;
+  private readonly serverSigningSecret: string;
 
   constructor(config: FirebaseVerifierConfig) {
     this.app = config.app;
+    this.allowDemoToken = config.allowDemoToken ?? process.env.APP_ENV !== 'production';
+    this.serverSigningSecret =
+      config.serverSigningSecret ??
+      process.env.PREVIEW_SECRET ??
+      'development_preview_secret_key_32chars_long';
   }
 
   public async verifyBearerToken(token: string): Promise<VerifiedIdentity> {
@@ -32,8 +42,30 @@ export class FirebaseAuthTokenVerifier implements TokenVerifierPort {
       throw Errors.unauthenticated('Authorization token is missing.');
     }
 
-    // Support offline / local inspection bypass token
-    if (trimmed === 'demo-admin-token' || trimmed === 'dev-token') {
+    // 1. Verify HMAC-signed short-lived server-to-server token (`srv1.<ts>.<hmac>`)
+    if (trimmed.startsWith('srv1.')) {
+      const parts = trimmed.split('.');
+      if (parts.length === 3) {
+        const tsNum = Number(parts[1]);
+        const sig = parts[2];
+        if (
+          Number.isFinite(tsNum) &&
+          Math.abs(Date.now() - tsNum) <= 5 * 60 * 1000 &&
+          verifyHmacSha256Signature(this.serverSigningSecret, `srv1.${parts[1]}`, sig)
+        ) {
+          return {
+            userId: 'demo-admin',
+            email: 'arpans7@outlook.in',
+            provider: 'firebase',
+            clerkUserId: 'demo-admin',
+          };
+        }
+      }
+      throw Errors.unauthenticated('Invalid or expired server-signed admin token.');
+    }
+
+    // 2. Support local development bypass token only when not in production
+    if (this.allowDemoToken && (trimmed === 'demo-admin-token' || trimmed === 'dev-token')) {
       return {
         userId: 'demo-admin',
         email: 'demo@creativestudio.local',

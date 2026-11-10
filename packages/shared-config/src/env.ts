@@ -92,15 +92,25 @@ export const functionsEnvSchema = z.object({
   /** Optional PEM public key enabling networkless JWT verification. */
   CLERK_JWT_KEY: z.string().optional(),
   /** Origins allowed as the `azp` claim of Clerk session tokens. */
-  CLERK_AUTHORIZED_PARTIES: commaList.default(['http://localhost:3000', 'http://localhost:8081']),
+  CLERK_AUTHORIZED_PARTIES: commaList.default([
+    'https://arpan.page',
+    'https://www.arpan.page',
+    'http://localhost:3000',
+    'http://localhost:8081',
+  ]),
   IMGBB_API_KEY: z.string().min(16),
   REVALIDATION_SECRET: secret(),
   PREVIEW_SECRET: secret(),
   /** Salt for hashing contact-form IP addresses used by the rate limiter. */
   CONTACT_IP_SALT: secret(),
-  WEBSITE_URL: httpsUrl.default('http://localhost:3000'),
+  WEBSITE_URL: httpsUrl.default('https://arpan.page'),
   /** CORS allowlist for browser callers (the public website and admin). */
-  ALLOWED_ORIGINS: commaList.default(['http://localhost:3000', 'http://localhost:8081']),
+  ALLOWED_ORIGINS: commaList.default([
+    'https://arpan.page',
+    'https://www.arpan.page',
+    'http://localhost:3000',
+    'http://localhost:8081',
+  ]),
 });
 
 export type WebsiteServerEnv = z.infer<typeof websiteServerEnvSchema>;

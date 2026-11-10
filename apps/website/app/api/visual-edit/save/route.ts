@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
+import { deriveChannelKey, encryptE2EEPayload } from '@studio/api-client';
+import { isAuthenticatedVisualEditRequest, mintSignedBackendToken } from '../auth/route';
 
 const BACKEND_BASE_URL =
   process.env.PORTFOLIO_API_BASE_URL ||
@@ -24,6 +26,9 @@ function deepMerge(target: any, source: any): any {
   }
   const output = { ...target };
   for (const key of Object.keys(source)) {
+    if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+      continue;
+    }
     if (isPlainObject(source[key])) {
       if (!(key in output) || !isPlainObject(output[key])) {
         output[key] = {};
@@ -40,16 +45,30 @@ function setDeepProperty(obj: any, path: string[], value: any): void {
   let current = obj;
   for (let i = 0; i < path.length - 1; i++) {
     const key = path[i]!;
+    if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+      return;
+    }
     if (!(key in current) || typeof current[key] !== 'object' || current[key] === null) {
       current[key] = {};
     }
     current = current[key];
   }
-  current[path[path.length - 1]!] = value;
+  const lastKey = path[path.length - 1]!;
+  if (lastKey === '__proto__' || lastKey === 'constructor' || lastKey === 'prototype') {
+    return;
+  }
+  current[lastKey] = value;
 }
 
 export async function POST(req: NextRequest) {
   try {
+    if (!isAuthenticatedVisualEditRequest(req)) {
+      return NextResponse.json(
+        { ok: false, error: 'Unauthorized. Authenticate with your Studio PIN first.' },
+        { status: 401 },
+      );
+    }
+
     const body = await req.json();
     const { updates, action = 'publish' } = body as {
       updates: Record<string, any>;
@@ -60,7 +79,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: 'Invalid updates payload' }, { status: 400 });
     }
 
-    // Group updates by top-level singleton
     const groupedUpdates: Record<string, Record<string, any>> = {};
     for (const [fieldPath, val] of Object.entries(updates)) {
       const parts = fieldPath.split('.');
@@ -89,16 +107,18 @@ export async function POST(req: NextRequest) {
     }
 
     const savedKeys: string[] = [];
+    const backendToken = mintSignedBackendToken();
+    const channelKey = deriveChannelKey(backendToken);
 
     for (const [rootKey, diffs] of Object.entries(groupedUpdates)) {
       const segment = SINGLETON_SEGMENTS[rootKey];
       if (!segment) continue;
 
-      // 1. Fetch current draft & concurrency token from backend
       const getRes = await fetch(`${BACKEND_BASE_URL}/admin/${segment}`, {
         headers: {
-          Authorization: 'Bearer demo-admin-token',
+          Authorization: `Bearer ${backendToken}`,
         },
+        cache: 'no-store',
       });
 
       if (!getRes.ok) {
@@ -110,20 +130,23 @@ export async function POST(req: NextRequest) {
       const currentDraft = currentJson?.data?.draft ?? {};
       const expectedUpdatedAt = currentJson?.data?.updatedAt;
 
-      // 2. Deep-merge diffs into draft so sibling properties are preserved
       const mergedDraft = deepMerge(currentDraft, diffs);
 
-      // 3. Save updated draft with concurrency token
       const patchRes = await fetch(`${BACKEND_BASE_URL}/admin/${segment}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: 'Bearer demo-admin-token',
+          Authorization: `Bearer ${backendToken}`,
         },
-        body: JSON.stringify({
-          draft: mergedDraft,
-          expectedUpdatedAt,
-        }),
+        body: JSON.stringify(
+          encryptE2EEPayload(
+            {
+              draft: mergedDraft,
+              expectedUpdatedAt,
+            },
+            channelKey,
+          ),
+        ),
       });
 
       if (!patchRes.ok) {
@@ -135,18 +158,22 @@ export async function POST(req: NextRequest) {
       const patchJson = await patchRes.json();
       const nextExpectedUpdatedAt = patchJson?.data?.updatedAt ?? expectedUpdatedAt;
 
-      // 4. Publish if requested
       if (action === 'publish') {
         const pubRes = await fetch(`${BACKEND_BASE_URL}/admin/${segment}/publish`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: 'Bearer demo-admin-token',
+            Authorization: `Bearer ${backendToken}`,
           },
-          body: JSON.stringify({
-            expectedUpdatedAt: nextExpectedUpdatedAt,
-            note: 'Visual studio live edit',
-          }),
+          body: JSON.stringify(
+            encryptE2EEPayload(
+              {
+                expectedUpdatedAt: nextExpectedUpdatedAt,
+                note: 'Visual studio live edit',
+              },
+              channelKey,
+            ),
+          ),
         });
 
         if (!pubRes.ok) {
@@ -158,7 +185,6 @@ export async function POST(req: NextRequest) {
       savedKeys.push(rootKey);
     }
 
-    // Invalidate Next.js cache so page reflects changes
     try {
       revalidatePath('/', 'layout');
     } catch {

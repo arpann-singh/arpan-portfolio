@@ -1,8 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import {
   COLLECTION_ROUTE_SEGMENTS,
+  E2EE_HEADER_NONCE,
+  E2EE_HEADER_SIGNATURE,
+  E2EE_HEADER_TIMESTAMP,
+  E2EE_HEADER_VERSION,
+  E2EE_PROTOCOL_VERSION,
   PREVIEW_TOKEN_HEADER,
   SINGLETON_ROUTE_SEGMENTS,
+  decryptE2EEPayload,
+  deriveChannelKey,
+  encryptE2EEPayload,
+  isE2EEEnvelope,
 } from '@studio/api-client';
 import {
   SINGLETON_REQUIRED_ROLE,
@@ -45,8 +54,23 @@ function buildCorsHeaders(
   const headers: Record<string, string> = {
     Vary: 'Origin',
     'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': `Authorization, Content-Type, X-Request-Id, ${PREVIEW_TOKEN_HEADER}`,
+    'Access-Control-Allow-Headers': [
+      'Authorization',
+      'Content-Type',
+      'X-Request-Id',
+      PREVIEW_TOKEN_HEADER,
+      E2EE_HEADER_VERSION,
+      E2EE_HEADER_TIMESTAMP,
+      E2EE_HEADER_NONCE,
+      E2EE_HEADER_SIGNATURE,
+      'x-studio-e2ee-mode',
+    ].join(', '),
+    'Access-Control-Expose-Headers': `X-Request-Id, ${E2EE_HEADER_VERSION}`,
     'Access-Control-Max-Age': '86400',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Strict-Transport-Security': 'max-age=63072000; includeSubDomains; preload',
   };
 
   if (originHeader && allowedOrigins.includes(originHeader)) {
@@ -55,19 +79,34 @@ function buildCorsHeaders(
   return headers;
 }
 
+function extractRawBearerToken(request: Request): string | null {
+  const raw = request.headers.get('authorization');
+  if (!raw) return null;
+  const match = /^Bearer\s+(.+)$/i.exec(raw.trim());
+  return match?.[1]?.trim() || null;
+}
+
+const INTERNAL_E2EE_KEY_HEADER = 'x-studio-internal-e2ee-key';
+
 function jsonSuccess<T>(
   data: T,
   requestId: string,
   corsHeaders: Record<string, string>,
   status = 200,
 ): Response {
-  const body: ApiSuccess<T> = { ok: true, data };
+  const outHeaders = { ...corsHeaders };
+  const e2eeChannelKey = outHeaders[INTERNAL_E2EE_KEY_HEADER];
+  delete outHeaders[INTERNAL_E2EE_KEY_HEADER];
+
+  const payload = e2eeChannelKey ? encryptE2EEPayload(data, e2eeChannelKey) : data;
+  const body: ApiSuccess<unknown> = { ok: true, data: payload };
+
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'X-Request-Id': requestId,
-      ...corsHeaders,
+      ...outHeaders,
     },
   });
 }
@@ -77,11 +116,25 @@ async function readJsonBody(request: Request): Promise<unknown> {
   if (text.trim().length === 0) {
     return {};
   }
+  let parsed: unknown;
   try {
-    return JSON.parse(text) as unknown;
+    parsed = JSON.parse(text) as unknown;
   } catch {
     throw Errors.badRequest('Malformed JSON request body.');
   }
+
+  if (isE2EEEnvelope(parsed)) {
+    try {
+      const bearerToken = extractRawBearerToken(request);
+      const channelKey = deriveChannelKey(bearerToken);
+      return decryptE2EEPayload(parsed, channelKey);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'E2EE decryption failed';
+      throw Errors.badRequest(`Encrypted request payload rejected: ${msg}`);
+    }
+  }
+
+  return parsed;
 }
 
 function searchParamsToRecord(params: URLSearchParams): Record<string, string | undefined> {
@@ -136,6 +189,9 @@ export function createPortfolioHttpHandler(
       return new Response(null, { status: 204, headers: corsHeaders });
     }
 
+    const wantEncryptedResponse = request.headers.get('x-studio-e2ee-mode') === 'full';
+    const rawBearerToken = extractRawBearerToken(request);
+
     try {
       const url = new URL(request.url);
       const pathname = normalizePathname(url.pathname);
@@ -145,7 +201,16 @@ export function createPortfolioHttpHandler(
         .map(decodeURIComponent);
       const query = searchParamsToRecord(url.searchParams);
 
+      if (segments[0] === 'admin') {
+        corsHeaders['Cache-Control'] = 'no-store, no-cache, must-revalidate, private';
+        corsHeaders[E2EE_HEADER_VERSION] = E2EE_PROTOCOL_VERSION;
+        if (wantEncryptedResponse) {
+          corsHeaders[INTERNAL_E2EE_KEY_HEADER] = deriveChannelKey(rawBearerToken);
+        }
+      }
+
       if (method === 'GET' && pathname === '/health') {
+        corsHeaders[E2EE_HEADER_VERSION] = E2EE_PROTOCOL_VERSION;
         return jsonSuccess({ status: 'ok' as const }, requestId, corsHeaders);
       }
 
@@ -603,6 +668,7 @@ export function createPortfolioHttpHandler(
 
       throw Errors.notFound(`Endpoint not found: ${method} ${pathname}`);
     } catch (error) {
+      delete corsHeaders[INTERNAL_E2EE_KEY_HEADER];
       return toErrorResponse(error, requestId, corsHeaders);
     }
   };

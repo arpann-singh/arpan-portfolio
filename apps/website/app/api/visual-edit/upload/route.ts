@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isAuthenticatedVisualEditRequest, mintSignedBackendToken } from '../auth/route';
 
 const BACKEND_BASE_URL =
   process.env.PORTFOLIO_API_BASE_URL ||
@@ -6,6 +7,13 @@ const BACKEND_BASE_URL =
 
 export async function POST(req: NextRequest) {
   try {
+    if (!isAuthenticatedVisualEditRequest(req)) {
+      return NextResponse.json(
+        { ok: false, error: 'Unauthorized. Authenticate with your Studio PIN first.' },
+        { status: 401 },
+      );
+    }
+
     const contentType = req.headers.get('content-type') || '';
     const forwardForm = new FormData();
 
@@ -18,7 +26,6 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: false, error: 'Missing base64 image data' }, { status: 400 });
       }
 
-      // Strip data:image/...;base64, prefix if present
       const cleanBase64 = base64Data.replace(/^data:image\/[a-zA-Z]+;base64,/, '');
       const buffer = Buffer.from(cleanBase64, 'base64');
       const blob = new Blob([buffer], { type: 'image/jpeg' });
@@ -42,13 +49,14 @@ export async function POST(req: NextRequest) {
         category: 'site',
         tags: ['portfolio', 'studio'],
         replaceMediaId: null,
-      })
+      }),
     );
 
+    const backendToken = mintSignedBackendToken();
     const res = await fetch(`${BACKEND_BASE_URL}/admin/media/upload`, {
       method: 'POST',
       headers: {
-        Authorization: 'Bearer demo-admin-token',
+        Authorization: `Bearer ${backendToken}`,
       },
       body: forwardForm,
     });

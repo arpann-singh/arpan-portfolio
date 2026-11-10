@@ -3,30 +3,26 @@ import path from 'node:path';
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { createDefaultSingletonDraft } from '@studio/validation';
-import { isValidSessionToken } from '../auth/route';
+import { isAuthenticatedVisualEditRequest, mintSignedBackendToken } from '../auth/route';
 
 const BACKEND_BASE_URL =
   process.env.PORTFOLIO_API_BASE_URL ||
   'http://localhost:5001/portfolio-arpan/us-central1/api';
-
-const ADMIN_TOKEN = 'demo-admin-token';
 
 const SAMPLE_IMAGE_BASE64 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
 export async function POST(req: NextRequest) {
   try {
-    // 1. Verify session or Authorization header
-    const cookieToken = req.cookies.get('studio_admin_session')?.value;
-    const authHeader = req.headers.get('authorization')?.replace('Bearer ', '');
-    const isAuthed = isValidSessionToken(cookieToken || authHeader) || authHeader === ADMIN_TOKEN;
-
-    if (!isAuthed) {
+    // 1. Verify authenticated visual-edit session or signed Authorization header
+    if (!isAuthenticatedVisualEditRequest(req)) {
       return NextResponse.json(
-        { ok: false, error: 'Unauthorized. Secret PIN required to trigger cloud sync.' },
+        { ok: false, error: 'Unauthorized. Valid studio admin session required to trigger cloud sync.' },
         { status: 401 }
       );
     }
+
+    const ADMIN_TOKEN = mintSignedBackendToken();
 
     const syncReport = {
       firestoreSingletons: 0,

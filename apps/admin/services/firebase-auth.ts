@@ -1,7 +1,14 @@
 import * as SecureStore from 'expo-secure-store';
+import {
+  decryptE2EEPayload,
+  deriveChannelKey,
+  encryptE2EEPayload,
+  isE2EEEnvelope,
+} from './contracts';
 import { resolveAdminEnv } from './env';
 
 const AUTH_STORAGE_KEY = 'studio.firebase.auth_session';
+const AUTH_VAULT_CONTEXT = 'studio-mobile-auth-vault-v1';
 
 export interface FirebaseUser {
   uid: string;
@@ -36,6 +43,12 @@ class FirebaseAuthClient {
     return 'AIzaSyDyUbef_MaeQrOmUl6RHS0cFGYhA3CdvBQ';
   }
 
+  private get vaultKey(): string {
+    const envState = resolveAdminEnv();
+    const projectId = envState.ok ? envState.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID : 'portfolio-arpan';
+    return deriveChannelKey(`${this.apiKey}:${projectId}:${AUTH_VAULT_CONTEXT}`);
+  }
+
   public async init(): Promise<FirebaseUser | null> {
     if (this.isInitialized) {
       return this.currentUser;
@@ -43,7 +56,12 @@ class FirebaseAuthClient {
     try {
       const stored = await SecureStore.getItemAsync(AUTH_STORAGE_KEY);
       if (stored) {
-        const parsed: FirebaseUser = JSON.parse(stored);
+        const rawJson: unknown = JSON.parse(stored);
+        const parsed: FirebaseUser = isE2EEEnvelope(rawJson)
+          ? decryptE2EEPayload<FirebaseUser>(rawJson, this.vaultKey, {
+              enforceReplayWindow: false,
+            })
+          : (rawJson as FirebaseUser);
         // If expired or expiring within 60s, refresh token
         if (Date.now() >= parsed.expiresAt - 60_000) {
           const refreshed = await this.refreshToken(parsed.refreshToken);
@@ -181,7 +199,8 @@ class FirebaseAuthClient {
 
   private async persist(user: FirebaseUser): Promise<void> {
     try {
-      await SecureStore.setItemAsync(AUTH_STORAGE_KEY, JSON.stringify(user));
+      const envelope = encryptE2EEPayload(user, this.vaultKey);
+      await SecureStore.setItemAsync(AUTH_STORAGE_KEY, JSON.stringify(envelope));
     } catch {
       // storage unavailable
     }
