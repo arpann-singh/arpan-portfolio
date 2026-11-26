@@ -71,10 +71,15 @@ export async function loadSiteShell(previewToken?: string | null): Promise<Resol
     const client = createPublicApiClient({
       baseUrl: apiBaseUrl,
       previewToken,
-      decorateRequestInit: ({ isPreview }) =>
-        isPreview || process.env.NODE_ENV !== 'test'
+      decorateRequestInit: ({ cacheTags }) =>
+        Boolean(previewToken) || process.env.NODE_ENV !== 'test'
           ? { cache: 'no-store' }
-          : ({ next: { tags: [CACHE_TAGS.siteBundle], revalidate: 3600 } } as RequestInit),
+          : ({
+              next: {
+                tags: cacheTags ? [...cacheTags] : [CACHE_TAGS.siteBundle],
+                revalidate: 3600,
+              },
+            } as RequestInit),
     });
     const bundle = await client.getSiteBundle();
     return resolveSiteShell(bundle);

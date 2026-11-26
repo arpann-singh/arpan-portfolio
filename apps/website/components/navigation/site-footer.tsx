@@ -179,6 +179,14 @@ export function SiteFooter({
             </button>
 
             <Link
+              href="/music"
+              className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-surface/80 px-5 py-2.5 text-xs font-mono font-medium text-ink hover:border-ink/40 hover:text-accent transition-colors"
+            >
+              <span>Music Universe</span>
+              <ArrowUpRight className="h-3.5 w-3.5 text-accent" />
+            </Link>
+
+            <Link
               href="/cv"
               className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-surface/80 px-5 py-2.5 text-xs font-mono font-medium text-ink hover:border-ink/40 hover:text-accent transition-colors"
             >

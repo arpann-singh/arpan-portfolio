@@ -123,6 +123,12 @@ export const DEFAULT_NAVIGATION_DRAFT: NavigationContent = {
     },
     { id: 'about', label: 'About', target: { kind: 'route', route: '/about' }, visible: true },
     {
+      id: 'music',
+      label: 'Music Universe',
+      target: { kind: 'route', route: '/music' },
+      visible: true,
+    },
+    {
       id: 'journal',
       label: 'Journal',
       target: { kind: 'route', route: '/journal' },

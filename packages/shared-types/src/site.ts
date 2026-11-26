@@ -50,6 +50,7 @@ export const SITE_ROUTES = [
   '/photography',
   '/about',
   '/journal',
+  '/music',
   '/contact',
 ] as const;
 export type SiteRoute = (typeof SITE_ROUTES)[number];

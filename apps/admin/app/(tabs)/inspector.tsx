@@ -59,6 +59,7 @@ type TargetCategory =
   | 'homepage'
   | 'polaroid'
   | 'about'
+  | 'music'
   | 'sections'
   | 'contact'
   | 'theme';
@@ -91,6 +92,7 @@ const CATEGORY_TABS: readonly { key: TargetCategory; label: string }[] = [
   { key: 'homepage', label: 'Homepage (/)' },
   { key: 'polaroid', label: 'Polaroid & Badges' },
   { key: 'about', label: 'About Me (/about)' },
+  { key: 'music', label: 'Music Universe (/music)' },
   { key: 'sections', label: 'Sections Headings' },
   { key: 'contact', label: 'Contact & Footer' },
   { key: 'theme', label: 'Theme & Styling' },
@@ -624,6 +626,43 @@ const QUICK_INSPECT_TARGETS: readonly InspectTarget[] = [
     pageLocation: 'GLOBAL CHROME',
     targetTag: 'DIV',
   },
+  // Music Universe (/music)
+  {
+    id: 'music-headline',
+    category: 'music',
+    categoryLabel: 'MUSIC UNIVERSE',
+    title: 'Music Universe Hero Title',
+    field: 'settings.music.headline',
+    type: 'text',
+    singleton: 'website_settings',
+    description: 'Display headline on the /music dedicated page',
+    pageLocation: 'PAGE: /music (Hero)',
+    targetTag: 'H1',
+  },
+  {
+    id: 'music-statement',
+    category: 'music',
+    categoryLabel: 'MUSIC UNIVERSE',
+    title: 'Music Universe Editorial Statement',
+    field: 'settings.music.statement',
+    type: 'textarea',
+    singleton: 'website_settings',
+    description: 'Introductory sonic identity and telemetry statement on /music',
+    pageLocation: 'PAGE: /music (Hero)',
+    targetTag: 'P',
+  },
+  {
+    id: 'music-archetype',
+    category: 'music',
+    categoryLabel: 'MUSIC UNIVERSE',
+    title: 'Listening Personality Archetype Title',
+    field: 'settings.music.archetypeName',
+    type: 'text',
+    singleton: 'website_settings',
+    description: 'Primary listening personality archetype headline on /music',
+    pageLocation: 'PAGE: /music (Personality)',
+    targetTag: 'H3',
+  },
 ];
 
 export default function VisualStudioInspectorScreen(): React.JSX.Element {
@@ -785,6 +824,21 @@ export default function VisualStudioInspectorScreen(): React.JSX.Element {
       if (clean === 'footer.colophon') return draft.footer.colophon ?? '';
       if (clean === 'animation.threeDHero') return String(draft.animation.threeDHero);
       if (clean === 'animation.customCursor') return String(draft.animation.customCursor);
+      if (clean === 'music.headline') {
+        return draft.elementOverrides?.[field] ?? 'MY MUSIC universe.';
+      }
+      if (clean === 'music.statement') {
+        return (
+          draft.elementOverrides?.[field] ??
+          'Code and rhythm share the same mathematical architecture. Explore my real-time listening telemetry across time horizons.'
+        );
+      }
+      if (clean === 'music.archetypeName') {
+        return draft.elementOverrides?.[field] ?? 'The Nocturnal Sonic Architect';
+      }
+      if (draft.elementOverrides?.[field]) {
+        return draft.elementOverrides[field] ?? '';
+      }
     } else if (target.singleton === 'profile') {
       const draft = profileEditor.draft;
       if (field === 'profile.displayName') return draft.displayName;
@@ -1019,8 +1073,15 @@ export default function VisualStudioInspectorScreen(): React.JSX.Element {
             if (cleanField === 'animation.threeDHero') nextAnim.threeDHero = editValue === 'true';
             if (cleanField === 'animation.customCursor') nextAnim.customCursor = editValue === 'true';
             return { ...next, animation: nextAnim };
+          } else {
+            return {
+              ...next,
+              elementOverrides: {
+                ...(next.elementOverrides ?? {}),
+                [field]: editValue,
+              },
+            };
           }
-          return next;
         });
         await settingsEditor.publish(`Visual Studio: Updated ${selectedEl.title}`);
       } else if (field.startsWith('profile.')) {

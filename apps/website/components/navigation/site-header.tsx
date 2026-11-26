@@ -6,6 +6,7 @@ import {
   ArrowUpRight,
   Briefcase,
   Camera,
+  Disc3,
   Globe,
   Home,
   Mail,
@@ -41,6 +42,8 @@ function getNavItemIcon(id: string) {
       return Camera;
     case 'about':
       return User;
+    case 'music':
+      return Disc3;
     case 'journal':
       return Sparkles;
     default:
@@ -63,7 +66,22 @@ export function SiteHeader({ siteName, navigation, availability }: SiteHeaderPro
   const pathname = usePathname() ?? '/';
   const { toggleCli } = useStudioCli();
 
-  const visibleItems = navigation.items.filter((item) => item.visible);
+  const hasExplicitMusicItem = navigation.items.some(
+    (item) => item.id === 'music' || (item.target.kind === 'route' && item.target.route === '/music'),
+  );
+  const effectiveItems: NavItem[] = hasExplicitMusicItem
+    ? navigation.items
+    : [
+        ...navigation.items,
+        {
+          id: 'music',
+          label: 'Music Universe',
+          target: { kind: 'route', route: '/music' },
+          visible: true,
+        },
+      ];
+
+  const visibleItems = effectiveItems.filter((item) => item.visible);
 
   const pillItems = [
     {
@@ -81,6 +99,7 @@ export function SiteHeader({ siteName, navigation, availability }: SiteHeaderPro
         'graphic-design': 'Design',
         photography: 'Photo',
         about: 'About',
+        music: 'Music',
         journal: 'Journal',
       };
       return {
