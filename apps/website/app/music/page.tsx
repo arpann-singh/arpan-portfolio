@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
 import { getPreviewSession } from '@/lib/portfolio-data';
 import { loadSiteShell } from '@/lib/site-defaults';
+import { fetchSpotifyMusicUniverseData } from '@/lib/spotify';
 import { MusicUniverseView } from '@/features/music/music-universe-view';
+
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: 'My Music Universe · Sonic Identity & Listening Analytics',
@@ -11,7 +14,10 @@ export const metadata: Metadata = {
 
 export default async function MusicUniversePage() {
   const preview = await getPreviewSession();
-  const shell = await loadSiteShell(preview.previewToken);
+  const [shell, spotifyData] = await Promise.all([
+    loadSiteShell(preview.previewToken),
+    fetchSpotifyMusicUniverseData(),
+  ]);
 
-  return <MusicUniverseView shell={shell} />;
+  return <MusicUniverseView shell={shell} spotifyData={spotifyData} />;
 }

@@ -8,6 +8,7 @@ import {
   Camera,
   Disc3,
   Globe,
+  Headphones,
   Home,
   Mail,
   Palette,
@@ -19,6 +20,7 @@ import type { AvailabilityStatus, NavItem, NavigationContent } from '@studio/sha
 import { Container } from '@/components/layout/container';
 import { ThemeSwitcher } from '@/components/theme/theme-switcher';
 import { useStudioCli } from '@/components/cli';
+import { useGlobalMusicPlayer } from '@/components/music/global-music-player-context';
 import { cn } from '@/lib/cn';
 
 export interface SiteHeaderProps {
@@ -65,6 +67,10 @@ function isNavItemActive(pathname: string, item: NavItem): boolean {
 export function SiteHeader({ siteName, navigation, availability }: SiteHeaderProps) {
   const pathname = usePathname() ?? '/';
   const { toggleCli } = useStudioCli();
+  const { isMiniPlayerOpen, toggleMiniPlayer, unifiedPlayer, selectedTrack, albumPalette } =
+    useGlobalMusicPlayer();
+  const isMusicPlaying = unifiedPlayer.isPlaying;
+  const activeSongLabel = unifiedPlayer.currentTrack?.title ?? selectedTrack?.title;
 
   const hasExplicitMusicItem = navigation.items.some(
     (item) => item.id === 'music' || (item.target.kind === 'route' && item.target.route === '/music'),
@@ -301,6 +307,82 @@ export function SiteHeader({ siteName, navigation, availability }: SiteHeaderPro
                 );
               })()
             : null}
+
+          {/* Integrated Music Mini-Player Toggle (Adapts to Active Album Art) */}
+          <button
+            type="button"
+            onClick={toggleMiniPlayer}
+            aria-label={isMiniPlayerOpen ? 'Hide Music Mini-Player' : 'Show Music Mini-Player'}
+            aria-pressed={isMiniPlayerOpen}
+            title={
+              activeSongLabel
+                ? `${isMiniPlayerOpen ? 'Hide' : 'Show'} Music Player · ${activeSongLabel}`
+                : `${isMiniPlayerOpen ? 'Hide' : 'Show'} Music Mini-Player`
+            }
+            className={cn(
+              'group relative flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full transition-all duration-500 cursor-pointer',
+              !isMiniPlayerOpen &&
+                !isMusicPlaying &&
+                'text-ink-muted hover:text-ink hover:bg-surface-elevated/80',
+            )}
+            style={
+              isMiniPlayerOpen
+                ? {
+                    backgroundImage: `linear-gradient(135deg, ${albumPalette.primary}, ${albumPalette.secondary})`,
+                    color: albumPalette.onPrimary,
+                    boxShadow: `0 0 16px -2px ${albumPalette.glow}`,
+                  }
+                : isMusicPlaying
+                  ? {
+                      backgroundColor: albumPalette.tintSoft,
+                      border: `1px solid ${albumPalette.border}`,
+                      color: albumPalette.primary,
+                    }
+                  : undefined
+            }
+          >
+            {isMusicPlaying ? (
+              <span className="flex items-end gap-[2px] h-3.5" aria-hidden="true">
+                <span
+                  className="w-[2.5px] h-full rounded-full anim-eq-bar"
+                  style={{
+                    animationDuration: '0.65s',
+                    backgroundColor: isMiniPlayerOpen
+                      ? albumPalette.onPrimary
+                      : albumPalette.primary,
+                  }}
+                />
+                <span
+                  className="w-[2.5px] h-full rounded-full anim-eq-bar"
+                  style={{
+                    animationDuration: '0.85s',
+                    animationDelay: '0.18s',
+                    backgroundColor: isMiniPlayerOpen
+                      ? albumPalette.onPrimary
+                      : albumPalette.secondary,
+                  }}
+                />
+                <span
+                  className="w-[2.5px] h-full rounded-full anim-eq-bar"
+                  style={{
+                    animationDuration: '0.72s',
+                    animationDelay: '0.32s',
+                    backgroundColor: isMiniPlayerOpen
+                      ? albumPalette.onPrimary
+                      : albumPalette.primary,
+                  }}
+                />
+              </span>
+            ) : (
+              <Headphones
+                className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0 transition-transform duration-200 group-hover:scale-110"
+                aria-hidden="true"
+              />
+            )}
+            <span className="sr-only">
+              {isMiniPlayerOpen ? 'Hide Music Mini-Player' : 'Show Music Mini-Player'}
+            </span>
+          </button>
 
           {/* Integrated CLI Terminal Toggle */}
           <button

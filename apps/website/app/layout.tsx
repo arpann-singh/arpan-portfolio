@@ -16,6 +16,10 @@ import { getCanonicalSiteUrl } from '@/lib/seo';
 import { loadSiteShell } from '@/lib/site-defaults';
 import { VisualInspectorOverlay } from '@/components/visual-editor/visual-inspector-overlay';
 import { StudioCliProvider, StudioCliMode } from '@/components/cli';
+import {
+  GlobalMusicMiniPlayer,
+  GlobalMusicPlayerProvider,
+} from '@/components/music/global-music-player-context';
 import '@/styles/globals.css';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -59,29 +63,32 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <body className="flex min-h-dvh flex-col bg-canvas text-ink antialiased">
         <ThemeProvider tokens={designTokens}>
           <StudioCliProvider>
-            <StudioMotionProvider settings={settings.animation}>
-              <SkipToContent />
-              <AnimatedStudioGrid />
-              {preview.enabled ? <DraftModeBanner /> : null}
-              <SiteHeader
-                siteName={displaySiteName}
-                navigation={navigation}
-                availability={profile.availability}
-              />
-              <main id="main-content" className="relative z-1 flex-1 pb-24 sm:pb-28">
-                {children}
-              </main>
-              <SiteFooter
-                footer={settings.footer}
-                navigation={navigation}
-                socialLinks={profile.socialLinks}
-                publicEmail={profile.publicEmail}
-                availability={profile.availability}
-              />
-              <CustomCursor />
-              <VisualInspectorOverlay initialOverrides={settings.elementOverrides} />
-              <StudioCliMode />
-            </StudioMotionProvider>
+            <GlobalMusicPlayerProvider>
+              <StudioMotionProvider settings={settings.animation}>
+                <SkipToContent />
+                <AnimatedStudioGrid />
+                {preview.enabled ? <DraftModeBanner /> : null}
+                <SiteHeader
+                  siteName={displaySiteName}
+                  navigation={navigation}
+                  availability={profile.availability}
+                />
+                <main id="main-content" className="relative z-1 flex-1 pb-24 sm:pb-28">
+                  {children}
+                </main>
+                <SiteFooter
+                  footer={settings.footer}
+                  navigation={navigation}
+                  socialLinks={profile.socialLinks}
+                  publicEmail={profile.publicEmail}
+                  availability={profile.availability}
+                />
+                <CustomCursor />
+                <VisualInspectorOverlay initialOverrides={settings.elementOverrides} />
+                <StudioCliMode />
+                <GlobalMusicMiniPlayer />
+              </StudioMotionProvider>
+            </GlobalMusicPlayerProvider>
           </StudioCliProvider>
         </ThemeProvider>
       </body>

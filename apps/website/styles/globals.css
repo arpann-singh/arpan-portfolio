@@ -440,6 +440,51 @@
   will-change: transform;
 }
 
+@keyframes studioEqPulse {
+  0%,
+  100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes studioVinylSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes studioAuroraDrift {
+  0%,
+  100% {
+    transform: translate3d(-4%, -2%, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(4%, 3%, 0) scale(1.08);
+  }
+}
+
+.anim-eq-bar {
+  transform-origin: bottom;
+  animation: studioEqPulse 0.9s ease-in-out infinite;
+  will-change: transform;
+}
+
+.anim-vinyl-spin {
+  animation: studioVinylSpin 10s linear infinite;
+  will-change: transform;
+}
+
+.anim-aurora-drift {
+  animation: studioAuroraDrift 12s ease-in-out infinite;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .anim-lidar-scan,
   .anim-lissajous-float,
@@ -452,7 +497,10 @@
   .anim-contour-breathe,
   .anim-horizon-sweep,
   .anim-cursor-blink,
-  .anim-pen-bob {
+  .anim-pen-bob,
+  .anim-eq-bar,
+  .anim-vinyl-spin,
+  .anim-aurora-drift {
     animation: none !important;
   }
 }

@@ -11,6 +11,7 @@ import {
   Copy,
   Disc3,
   Download,
+  ExternalLink,
   Flame,
   Headphones,
   Heart,
@@ -33,7 +34,11 @@ import { EditorialGrid, GridCell } from '@/components/layout/editorial-grid';
 import { HairlineDivider } from '@/components/layout/hairline-divider';
 import { Eyebrow } from '@/components/ui/typography';
 import type { ResolvedSiteShell } from '@/lib/site-defaults';
+import type { SpotifyMusicData } from '@/lib/spotify';
 import { cn } from '@/lib/cn';
+import { useAlbumPalette } from '@/lib/album-color';
+import { useGlobalMusicPlayer } from '@/components/music/global-music-player-context';
+import { SpotifyFullPlayerDeck } from './spotify-web-player';
 
 /* -------------------------------------------------------------------------- */
 /*                               Data Models                                  */
@@ -55,6 +60,8 @@ export interface MusicArtistItem {
   bpm: number;
   baseFreq: number;
   accentClass: string;
+  imageUrl?: string | undefined;
+  spotifyUrl?: string | undefined;
 }
 
 export interface MusicTrackItem {
@@ -70,6 +77,8 @@ export interface MusicTrackItem {
   focus: number;
   plays: number;
   baseFreq: number;
+  imageUrl?: string | undefined;
+  spotifyUrl?: string | undefined;
 }
 
 export interface RecentPlayItem {
@@ -83,6 +92,8 @@ export interface RecentPlayItem {
   bpm: number;
   duration: string;
   baseFreq: number;
+  imageUrl?: string | undefined;
+  spotifyUrl?: string | undefined;
 }
 
 export interface GenreBreakdownItem {
@@ -108,6 +119,8 @@ export interface AlbumShowcaseItem {
   bpm: number;
   baseFreq: number;
   gradientClass: string;
+  imageUrl?: string | undefined;
+  spotifyUrl?: string | undefined;
 }
 
 export interface PersonalityDimension {
@@ -2182,14 +2195,78 @@ function AudioDnaRadar({
 /*                        Main Music Universe Component                       */
 /* -------------------------------------------------------------------------- */
 
-export function MusicUniverseView({ shell }: { shell: ResolvedSiteShell }) {
-  const defaultCreatorName = shell.profile.displayName.trim() || 'ARPAN SINGH';
+function toSpotifyEmbedUrl(spotifyUrl?: string | undefined): string | null {
+  if (!spotifyUrl) return null;
+  const match = spotifyUrl.match(
+    /^https:\/\/open\.spotify\.com\/(track|album|artist|playlist)\/([a-zA-Z0-9]+)/,
+  );
+  if (!match) return null;
+  const [, type, id] = match;
+  return `https://open.spotify.com/embed/${type}/${id}?utm_source=generator&theme=0`;
+}
+
+export function MusicUniverseView({
+  shell,
+  spotifyData,
+}: {
+  shell: ResolvedSiteShell;
+  spotifyData?: SpotifyMusicData | null;
+}) {
+  const defaultCreatorName =
+    spotifyData?.profileName?.trim() || shell.profile.displayName.trim() || 'ARPAN SINGH';
+  const isSpotifyConnected = Boolean(spotifyData?.connected);
+
+  // Merge live Spotify datasets over curated defaults when connected
+  const resolvedPeriods = useMemo<Record<TimePeriodId, PeriodSnapshot>>(() => {
+    if (!spotifyData?.connected) {
+      return PERIOD_SNAPSHOTS;
+    }
+    const keys: TimePeriodId[] = ['4_weeks', '6_months', 'all_time', 'late_night'];
+    const merged = { ...PERIOD_SNAPSHOTS };
+    for (const key of keys) {
+      const base = PERIOD_SNAPSHOTS[key];
+      const override = spotifyData.periods[key];
+      if (!override) continue;
+      merged[key] = {
+        ...base,
+        uniqueArtists: override.uniqueArtists || base.uniqueArtists,
+        topArtists: override.topArtists.length > 0 ? override.topArtists : base.topArtists,
+        topTracks: override.topTracks.length > 0 ? override.topTracks : base.topTracks,
+        genres: override.genres.length > 0 ? override.genres : base.genres,
+      };
+    }
+    return merged;
+  }, [spotifyData]);
+
+  const resolvedAlbums = useMemo<AlbumShowcaseItem[]>(
+    () =>
+      spotifyData?.connected && spotifyData.mostPlayedAlbums.length > 0
+        ? spotifyData.mostPlayedAlbums
+        : MOST_PLAYED_ALBUMS,
+    [spotifyData],
+  );
+
+  const resolvedRecentPlays = useMemo<RecentPlayItem[]>(
+    () =>
+      spotifyData?.connected && spotifyData.recentlyPlayed.length > 0
+        ? spotifyData.recentlyPlayed
+        : RECENTLY_PLAYED_SONGS,
+    [spotifyData],
+  );
+
+  const resolvedCircadian = useMemo(
+    () =>
+      spotifyData?.connected && spotifyData.circadian24h && spotifyData.circadian24h.length === 24
+        ? spotifyData.circadian24h
+        : CIRCADIAN_24H_ACTIVITY,
+    [spotifyData],
+  );
 
   // 1. Active Time Period State
   const [activePeriod, setActivePeriod] = useState<TimePeriodId>('4_weeks');
-  const snapshot = PERIOD_SNAPSHOTS[activePeriod];
+  const snapshot = resolvedPeriods[activePeriod];
 
-  // 2. Interactive Audio Preview Deck State (Web Audio API Ambient Synth Engine)
+  // 2. Interactive Audio Preview Deck State (Official Spotify Embed + Web Audio Synth fallback)
   const [activeTrack, setActiveTrack] = useState<{
     id: string;
     title: string;
@@ -2198,8 +2275,23 @@ export function MusicUniverseView({ shell }: { shell: ResolvedSiteShell }) {
     bpm: number;
     musicalKey: string;
     baseFreq: number;
+    imageUrl?: string | undefined;
+    spotifyUrl?: string | undefined;
   }>(() => {
-    const first = PERIOD_SNAPSHOTS['4_weeks'].topTracks[0]!;
+    if (spotifyData?.nowPlaying) {
+      return {
+        id: 'spotify-now-playing',
+        title: spotifyData.nowPlaying.title,
+        artist: spotifyData.nowPlaying.artist,
+        album: spotifyData.nowPlaying.album,
+        bpm: 118,
+        musicalKey: 'A Minor',
+        baseFreq: 220,
+        imageUrl: spotifyData.nowPlaying.imageUrl,
+        spotifyUrl: spotifyData.nowPlaying.spotifyUrl,
+      };
+    }
+    const first = resolvedPeriods['4_weeks'].topTracks[0]!;
     return {
       id: first.id,
       title: first.title,
@@ -2208,8 +2300,21 @@ export function MusicUniverseView({ shell }: { shell: ResolvedSiteShell }) {
       bpm: first.bpm,
       musicalKey: first.musicalKey,
       baseFreq: first.baseFreq,
+      imageUrl: first.imageUrl,
+      spotifyUrl: first.spotifyUrl,
     };
   });
+  const {
+    spotifySdk,
+    unifiedPlayer,
+    playTrack: playGlobalTrack,
+    engine,
+    setEngine,
+  } = useGlobalMusicPlayer();
+  const deckImageUrl = unifiedPlayer.currentTrack?.imageUrl ?? activeTrack.imageUrl;
+  const deckPalette = useAlbumPalette(deckImageUrl);
+  const isStreamPlaying = unifiedPlayer.isPlaying;
+  const currentStreamTrack = unifiedPlayer.currentTrack ?? activeTrack;
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [deckProgress, setDeckProgress] = useState(34);
@@ -2241,7 +2346,10 @@ export function MusicUniverseView({ shell }: { shell: ResolvedSiteShell }) {
   const [cardTagline, setCardTagline] = useState(
     'FULL-STACK & CREATIVE TECH · 22:00–03:00 IST DEEP FLOW',
   );
-  const [pinnedAnthem, setPinnedAnthem] = useState<string>('After Hours — The Weeknd');
+  const [pinnedAnthem, setPinnedAnthem] = useState<string>(() => {
+    const top = resolvedPeriods['4_weeks'].topTracks[0];
+    return top ? `${top.title} — ${top.artist}` : 'After Hours — The Weeknd';
+  });
   const [showDnaOnCard, setShowDnaOnCard] = useState(true);
   const [cardCopied, setCardCopied] = useState(false);
   const [isExportingPng, setIsExportingPng] = useState(false);
@@ -2338,11 +2446,21 @@ export function MusicUniverseView({ shell }: { shell: ResolvedSiteShell }) {
     bpm: number;
     musicalKey?: string;
     baseFreq: number;
+    imageUrl?: string | undefined;
+    spotifyUrl?: string | undefined;
   }) => {
-    if (activeTrack.id === item.id && isPlaying) {
-      setIsPlaying(false);
+    const isSameCurrentTrack =
+      unifiedPlayer.currentTrack &&
+      (unifiedPlayer.currentTrack.id === item.id ||
+        (unifiedPlayer.currentTrack.title === item.title &&
+          unifiedPlayer.currentTrack.artist === item.artist));
+
+    if (isSameCurrentTrack) {
+      void unifiedPlayer.togglePlay();
       return;
     }
+
+    setIsPlaying(false);
     setActiveTrack({
       id: item.id,
       title: item.title,
@@ -2351,8 +2469,31 @@ export function MusicUniverseView({ shell }: { shell: ResolvedSiteShell }) {
       bpm: item.bpm,
       musicalKey: item.musicalKey ?? 'A Minor',
       baseFreq: item.baseFreq,
+      imageUrl: item.imageUrl,
+      spotifyUrl: item.spotifyUrl,
     });
-    setIsPlaying(true);
+
+    const queue = snapshot.topTracks.map((t) => ({
+      id: t.id,
+      title: t.title,
+      artist: t.artist,
+      album: t.album,
+      imageUrl: t.imageUrl,
+      spotifyUrl: t.spotifyUrl,
+    }));
+
+    void playGlobalTrack(
+      {
+        id: item.id,
+        title: item.title,
+        artist: item.artist,
+        album: item.album,
+        imageUrl: item.imageUrl,
+        spotifyUrl: item.spotifyUrl,
+      },
+      queue,
+      true,
+    );
   };
 
   // High-Resolution HTML5 Canvas Export for Shareable Music Personality Card
@@ -2608,7 +2749,11 @@ export function MusicUniverseView({ shell }: { shell: ResolvedSiteShell }) {
                 PEAK FLOW: {snapshot.peakWindow}
               </span>
               <span className="rounded-full border border-emerald-500/40 bg-emerald-500/10 text-emerald-400 px-3 py-1 font-semibold">
-                ● WEB-AUDIO SYNTH READY
+                {isSpotifyConnected
+                  ? spotifyData?.nowPlaying?.isPlaying
+                    ? `● SPOTIFY NOW PLAYING`
+                    : '● SPOTIFY LIVE SYNC'
+                  : '● WEB-AUDIO SYNTH READY'}
               </span>
             </div>
           </div>
@@ -2652,7 +2797,7 @@ export function MusicUniverseView({ shell }: { shell: ResolvedSiteShell }) {
                   aria-label="Listening time period selector"
                   className="inline-flex flex-wrap items-center gap-1.5 rounded-2xl border border-hairline bg-surface p-1.5"
                 >
-                  {(Object.values(PERIOD_SNAPSHOTS) as PeriodSnapshot[]).map((p) => {
+                  {(Object.values(resolvedPeriods) as PeriodSnapshot[]).map((p) => {
                     const selected = p.id === activePeriod;
                     return (
                       <button
@@ -2692,110 +2837,123 @@ export function MusicUniverseView({ shell }: { shell: ResolvedSiteShell }) {
               </div>
             </GridCell>
 
-            {/* Interactive Now-Spinning Studio Synthesizer Deck */}
+            {/* Minimal Adaptive-Color Hero Music Player Deck */}
             <GridCell mobile={4} tablet={8} desktop={5}>
-              <div className="relative rounded-3xl border border-hairline bg-surface/95 p-5 sm:p-6 shadow-xl overflow-hidden">
-                <div className="flex items-center justify-between gap-3 pb-4 border-b border-hairline/60">
-                  <div className="flex items-center gap-2">
+              <div
+                className="relative overflow-hidden rounded-3xl bg-surface/82 p-5 sm:p-6 backdrop-blur-2xl transition-all duration-700"
+                style={{
+                  border: `1px solid ${deckPalette.border}`,
+                  boxShadow: `0 24px 60px -20px rgba(0, 0, 0, 0.5), 0 0 48px -18px ${deckPalette.glow}`,
+                }}
+              >
+                {/* Living Blurred Album-Art Backdrop */}
+                {deckImageUrl ? (
+                  <img
+                    src={deckImageUrl}
+                    alt=""
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -inset-10 h-[145%] w-[145%] object-cover opacity-22 blur-3xl saturate-150 transition-opacity duration-700 anim-aurora-drift"
+                  />
+                ) : null}
+                {/* Soft Dual-Tone Radial Color Wash Extracted from Album Art */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 transition-all duration-700"
+                  style={{
+                    backgroundImage: `radial-gradient(circle at 12% 10%, ${deckPalette.tintSoft}, transparent 58%), radial-gradient(circle at 92% 95%, ${deckPalette.tintSecondary}, transparent 58%)`,
+                  }}
+                />
+
+                <div className="relative z-1 flex items-center justify-between gap-2 pb-4 border-b border-hairline/50">
+                  <div className="flex items-center gap-2 min-w-0">
                     <Radio
                       className={cn(
-                        'h-4 w-4',
-                        isPlaying ? 'text-emerald-400 animate-pulse' : 'text-accent',
+                        'h-3.5 w-3.5 shrink-0',
+                        unifiedPlayer.isPlaying && 'animate-pulse',
                       )}
+                      style={{ color: deckPalette.primary }}
                     />
-                    <span className="studio-type-mono text-[10px] uppercase font-bold text-ink">
-                      {isPlaying ? 'STUDIO SYNTH DECK · PLAYING' : 'STUDIO SYNTH DECK · STANDBY'}
+                    <span className="studio-type-mono text-[10px] uppercase tracking-wider font-semibold text-ink/90 truncate">
+                      {engine === 'spotify'
+                        ? unifiedPlayer.isPlaying
+                          ? 'Spotify · Streaming'
+                          : 'Spotify · Ready'
+                        : unifiedPlayer.isPlaying
+                          ? 'Full Audio · Streaming'
+                          : 'Full Audio · Ready'}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="studio-type-mono text-[10px] uppercase text-accent font-semibold">
-                      {activeTrack.bpm} BPM · {activeTrack.musicalKey}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setIsMuted((m) => !m)}
-                      aria-label={isMuted ? 'Unmute synth preview' : 'Mute synth preview'}
-                      className="flex h-7 w-7 items-center justify-center rounded-full border border-hairline bg-surface-elevated text-ink-muted hover:text-ink cursor-pointer"
-                    >
-                      {isMuted ? (
-                        <VolumeX className="h-3.5 w-3.5 text-rose-400" />
-                      ) : (
-                        <Volume2 className="h-3.5 w-3.5 text-emerald-400" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Vinyl Disc + Track Metadata */}
-                <div className="py-5 flex items-center gap-4">
-                  <div
-                    className={cn(
-                      'relative flex h-20 w-20 shrink-0 items-center justify-center rounded-full border-2 border-accent/50 bg-gradient-to-br from-zinc-900 via-zinc-800 to-zinc-950 shadow-inner',
-                      isPlaying && 'animate-spin',
-                    )}
-                    style={{ animationDuration: '5s' }}
-                  >
-                    <div className="h-14 w-14 rounded-full border border-white/10 flex items-center justify-center">
-                      <div className="h-7 w-7 rounded-full bg-accent flex items-center justify-center text-[9px] font-mono font-bold text-white">
-                        LP
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="studio-type-mono text-[10px] uppercase text-accent truncate">
-                      {activeTrack.album}
-                    </div>
-                    <h2 className="font-display text-xl sm:text-2xl font-bold text-ink truncate">
-                      {activeTrack.title}
-                    </h2>
-                    <p className="studio-type-small text-ink-muted truncate">
-                      {activeTrack.artist}
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setIsPlaying((p) => !p)}
-                    aria-label={isPlaying ? 'Pause sonic preview' : 'Play sonic preview'}
-                    className="flex h-13 w-13 shrink-0 items-center justify-center rounded-full bg-accent text-white shadow-lg hover:opacity-90 transition-all cursor-pointer"
-                  >
-                    {isPlaying ? (
-                      <Pause className="h-5 w-5" />
-                    ) : (
-                      <Play className="h-5 w-5 translate-x-0.5" />
-                    )}
-                  </button>
-                </div>
-
-                {/* 24-Bar Equalizer Waveform */}
-                <div className="space-y-2">
-                  <div className="flex items-end justify-between gap-1 h-10 px-1">
-                    {Array.from({ length: 28 }).map((_, idx) => {
-                      const baseHeight = 20 + ((idx * 17 + activeTrack.bpm) % 75);
-                      const activeHeight = isPlaying
-                        ? 25 + ((idx * 29 + deckProgress * 13) % 75)
-                        : Math.max(18, Math.round(baseHeight * 0.45));
-                      return (
-                        <span
-                          key={idx}
+                  <div className="flex items-center gap-2 shrink-0">
+                    {spotifySdk.status === 'ready' ? (
+                      <div className="inline-flex items-center rounded-full border border-hairline/70 bg-canvas/50 p-0.5 studio-type-mono text-[9px] uppercase">
+                        <button
+                          type="button"
+                          onClick={() => setEngine('youtube')}
                           className={cn(
-                            'flex-1 rounded-full transition-all duration-300',
-                            isPlaying ? 'bg-accent' : 'bg-hairline',
+                            'rounded-full px-2 py-0.5 transition-colors cursor-pointer',
+                            engine === 'youtube' ? 'bg-ink text-canvas font-bold' : 'text-ink-muted',
                           )}
-                          style={{ height: `${activeHeight}%` }}
-                        />
-                      );
-                    })}
-                  </div>
-
-                  <div className="flex items-center justify-between studio-type-mono text-[10px] text-ink-muted">
-                    <span>
-                      {isPlaying ? 'SYNTHESIZING HARMONIC CHORD LOOP' : 'CLICK PLAY ON ANY TRACK'}
-                    </span>
-                    <span>Pin: {pinnedAnthem.slice(0, 26)}</span>
+                        >
+                          YouTube
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEngine('spotify')}
+                          className={cn(
+                            'rounded-full px-2 py-0.5 transition-colors cursor-pointer',
+                            engine === 'spotify' ? 'bg-ink text-canvas font-bold' : 'text-ink-muted',
+                          )}
+                        >
+                          Spotify
+                        </button>
+                      </div>
+                    ) : null}
+                    {unifiedPlayer.currentTrack?.spotifyUrl || activeTrack.spotifyUrl ? (
+                      <a
+                        href={unifiedPlayer.currentTrack?.spotifyUrl || activeTrack.spotifyUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 studio-type-mono text-[10px] uppercase font-semibold transition-opacity hover:opacity-85"
+                        style={{
+                          backgroundColor: deckPalette.tintSoft,
+                          border: `1px solid ${deckPalette.border}`,
+                          color: deckPalette.primary,
+                        }}
+                      >
+                        <span>Spotify</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    ) : null}
                   </div>
                 </div>
+
+                <SpotifyFullPlayerDeck
+                  controller={unifiedPlayer}
+                  fallbackTrack={activeTrack}
+                  palette={deckPalette}
+                  onStartFallbackTrack={() => {
+                    const queue = snapshot.topTracks.map((t) => ({
+                      id: t.id,
+                      title: t.title,
+                      artist: t.artist,
+                      album: t.album,
+                      imageUrl: t.imageUrl,
+                      spotifyUrl: t.spotifyUrl,
+                    }));
+                    void playGlobalTrack(
+                      {
+                        id: activeTrack.id,
+                        title: activeTrack.title,
+                        artist: activeTrack.artist,
+                        album: activeTrack.album,
+                        imageUrl: activeTrack.imageUrl,
+                        spotifyUrl: activeTrack.spotifyUrl,
+                      },
+                      queue,
+                      false,
+                    );
+                  }}
+                />
               </div>
             </GridCell>
           </EditorialGrid>
@@ -3063,7 +3221,8 @@ export function MusicUniverseView({ shell }: { shell: ResolvedSiteShell }) {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             {snapshot.topArtists.map((artist) => {
               const isArtistActive =
-                isPlaying && activeTrack.artist.toLowerCase().includes(artist.name.toLowerCase());
+                isStreamPlaying &&
+                currentStreamTrack.artist.toLowerCase().includes(artist.name.toLowerCase());
               return (
                 <div
                   key={artist.id}
@@ -3076,6 +3235,8 @@ export function MusicUniverseView({ shell }: { shell: ResolvedSiteShell }) {
                       bpm: artist.bpm,
                       musicalKey: 'A Minor',
                       baseFreq: artist.baseFreq,
+                      imageUrl: artist.imageUrl,
+                      spotifyUrl: artist.spotifyUrl,
                     })
                   }
                   role="button"
@@ -3091,6 +3252,8 @@ export function MusicUniverseView({ shell }: { shell: ResolvedSiteShell }) {
                         bpm: artist.bpm,
                         musicalKey: 'A Minor',
                         baseFreq: artist.baseFreq,
+                        imageUrl: artist.imageUrl,
+                        spotifyUrl: artist.spotifyUrl,
                       });
                     }
                   }}
@@ -3123,12 +3286,20 @@ export function MusicUniverseView({ shell }: { shell: ResolvedSiteShell }) {
                     <div className="flex items-center gap-3.5">
                       <div
                         className={cn(
-                          'flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-hairline bg-canvas font-display text-lg font-black text-ink shadow-inner',
+                          'flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-hairline bg-canvas font-display text-lg font-black text-ink shadow-inner overflow-hidden',
                           isArtistActive && 'animate-spin border-accent text-accent',
                         )}
                         style={{ animationDuration: '6s' }}
                       >
-                        {artist.monogram}
+                        {artist.imageUrl ? (
+                          <img
+                            src={artist.imageUrl}
+                            alt={artist.name}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          artist.monogram
+                        )}
                       </div>
                       <div className="min-w-0">
                         <h3 className="font-display text-lg font-extrabold text-ink truncate">
@@ -3188,7 +3359,11 @@ export function MusicUniverseView({ shell }: { shell: ResolvedSiteShell }) {
 
           <div className="rounded-3xl border border-hairline bg-surface overflow-hidden divide-y divide-hairline/70">
             {snapshot.topTracks.map((track) => {
-              const active = activeTrack.id === track.id && isPlaying;
+              const active =
+                isStreamPlaying &&
+                (currentStreamTrack.id === track.id ||
+                  (currentStreamTrack.title === track.title &&
+                    currentStreamTrack.artist === track.artist));
               const isPinned = pinnedAnthem === `${track.title} — ${track.artist}`;
               return (
                 <div
@@ -3308,8 +3483,10 @@ export function MusicUniverseView({ shell }: { shell: ResolvedSiteShell }) {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {MOST_PLAYED_ALBUMS.map((album, idx) => {
-              const isAlbumPlaying = isPlaying && activeTrack.id === album.id;
+            {resolvedAlbums.map((album, idx) => {
+              const isAlbumPlaying =
+                isStreamPlaying &&
+                (currentStreamTrack.id === album.id || currentStreamTrack.album === album.title);
               return (
                 <div
                   key={album.id}
@@ -3322,6 +3499,8 @@ export function MusicUniverseView({ shell }: { shell: ResolvedSiteShell }) {
                       bpm: album.bpm,
                       musicalKey: 'C Minor',
                       baseFreq: album.baseFreq,
+                      imageUrl: album.imageUrl,
+                      spotifyUrl: album.spotifyUrl,
                     })
                   }
                   role="button"
@@ -3337,6 +3516,8 @@ export function MusicUniverseView({ shell }: { shell: ResolvedSiteShell }) {
                         bpm: album.bpm,
                         musicalKey: 'C Minor',
                         baseFreq: album.baseFreq,
+                        imageUrl: album.imageUrl,
+                        spotifyUrl: album.spotifyUrl,
                       });
                     }
                   }}
@@ -3367,8 +3548,16 @@ export function MusicUniverseView({ shell }: { shell: ResolvedSiteShell }) {
                     {/* Gatefold Sleeve + Emerging Vinyl Disc */}
                     <div className="flex items-center gap-4 py-2">
                       <div className="relative flex items-center">
-                        <div className="relative z-10 flex h-20 w-20 items-center justify-center rounded-2xl border border-white/15 bg-zinc-900 text-white shadow-md">
-                          <Disc3 className="h-9 w-9 text-accent" />
+                        <div className="relative z-10 flex h-20 w-20 items-center justify-center rounded-2xl border border-white/15 bg-zinc-900 text-white shadow-md overflow-hidden">
+                          {album.imageUrl ? (
+                            <img
+                              src={album.imageUrl}
+                              alt={`${album.title} album cover`}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <Disc3 className="h-9 w-9 text-accent" />
+                          )}
                         </div>
                         <div
                           className={cn(
@@ -3502,8 +3691,12 @@ export function MusicUniverseView({ shell }: { shell: ResolvedSiteShell }) {
               </div>
 
               <div className="rounded-3xl border border-hairline bg-surface divide-y divide-hairline/70 overflow-hidden">
-                {RECENTLY_PLAYED_SONGS.map((item) => {
-                  const active = isPlaying && activeTrack.id === item.id;
+                {resolvedRecentPlays.map((item) => {
+                  const active =
+                    isStreamPlaying &&
+                    (currentStreamTrack.id === item.id ||
+                      (currentStreamTrack.title === item.title &&
+                        currentStreamTrack.artist === item.artist));
                   return (
                     <div
                       key={item.id}
@@ -3646,7 +3839,7 @@ export function MusicUniverseView({ shell }: { shell: ResolvedSiteShell }) {
             </div>
 
             <div className="grid grid-cols-12 sm:grid-cols-24 gap-1.5 items-end h-36 pt-4">
-              {CIRCADIAN_24H_ACTIVITY.map((slot) => {
+              {resolvedCircadian.map((slot) => {
                 const isPeak = slot.pct >= 85;
                 return (
                   <div
@@ -3763,7 +3956,7 @@ export function MusicUniverseView({ shell }: { shell: ResolvedSiteShell }) {
                     03 / Time Horizon Snapshot
                   </span>
                   <div className="grid grid-cols-2 gap-2">
-                    {(Object.values(PERIOD_SNAPSHOTS) as PeriodSnapshot[]).map((p) => (
+                    {(Object.values(resolvedPeriods) as PeriodSnapshot[]).map((p) => (
                       <button
                         key={p.id}
                         type="button"
