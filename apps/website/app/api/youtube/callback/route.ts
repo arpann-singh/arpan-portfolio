@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { exchangeYouTubeAuthCode, sanitizeNextPath } from '@/lib/user-profile';
+import { verifySignedOAuthState } from '@/lib/oauth-state';
 
 /**
  * Handles Google/YouTube OAuth 2.0 callback, stores httpOnly session cookies,
@@ -10,15 +11,26 @@ export async function GET(request: NextRequest) {
   const error = searchParams.get('error');
   const code = searchParams.get('code');
   const returnedState = searchParams.get('state');
-  const expectedState = request.cookies.get('youtube_oauth_state')?.value;
-  const nextPath = sanitizeNextPath(request.cookies.get('youtube_oauth_next')?.value, '/profile');
+  const expectedCookieState = request.cookies.get('youtube_oauth_state')?.value;
+
+  const secret = process.env.GOOGLE_CLIENT_SECRET?.trim() || '';
+  const verifiedSignedState = verifySignedOAuthState(returnedState, secret);
+  const cookieStateMatches = Boolean(
+    returnedState && expectedCookieState && returnedState === expectedCookieState,
+  );
+  const isStateValid = Boolean(verifiedSignedState || cookieStateMatches);
+
+  const nextPath = sanitizeNextPath(
+    verifiedSignedState?.next ?? request.cookies.get('youtube_oauth_next')?.value,
+    '/profile',
+  );
   const sep = nextPath.includes('?') ? '&' : '?';
 
   if (error) {
     return NextResponse.redirect(`${origin}${nextPath}${sep}youtube=denied`);
   }
 
-  if (!code || !returnedState || !expectedState || returnedState !== expectedState) {
+  if (!code || !isStateValid) {
     return NextResponse.redirect(`${origin}${nextPath}${sep}youtube=invalid_state`);
   }
 

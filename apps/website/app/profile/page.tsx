@@ -21,6 +21,12 @@ function resolveNotice(params: Record<string, string | string[] | undefined>) {
   if (spotifyStatus === 'denied') {
     return { tone: 'info' as const, message: 'Spotify login was cancelled.' };
   }
+  if (spotifyStatus === 'expired' || spotifyStatus === 'error') {
+    return {
+      tone: 'warn' as const,
+      message: 'Spotify login session expired or failed. Click Continue with Spotify to try again.',
+    };
+  }
   if (ytStatus === 'connected') {
     return { tone: 'success' as const, message: 'YouTube account connected!' };
   }

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { NextRequest, NextResponse } from 'next/server';
 import { exchangeSpotifyAuthCode } from '@/lib/spotify';
+import { verifySignedOAuthState } from '@/lib/oauth-state';
 
 function escapeHtml(value: string): string {
   return value
@@ -31,11 +32,34 @@ function saveRefreshTokenToEnvLocal(refreshToken: string): boolean {
 
 /**
  * Spotify OAuth callback supporting both:
- * - `mode=player`: sets an httpOnly browser cookie for Spotify Web Playback SDK full tracks and redirects to `/music`.
+ * - `mode=player`: sets an httpOnly browser cookie for Spotify Web Playback SDK full tracks and redirects to `next`.
  * - `mode=setup` (dev only): saves `SPOTIFY_REFRESH_TOKEN` to `.env.local` and displays setup instructions.
  */
 export async function GET(request: NextRequest) {
-  const mode = request.cookies.get('spotify_oauth_mode')?.value === 'player' ? 'player' : 'setup';
+  const { searchParams, origin } = new URL(request.url);
+  const error = searchParams.get('error');
+  const code = searchParams.get('code');
+  const returnedState = searchParams.get('state');
+  const expectedCookieState = request.cookies.get('spotify_oauth_state')?.value;
+
+  const secret = process.env.SPOTIFY_CLIENT_SECRET?.trim() || '';
+  const verifiedSignedState = verifySignedOAuthState(returnedState, secret);
+  const cookieStateMatches = Boolean(
+    returnedState && expectedCookieState && returnedState === expectedCookieState,
+  );
+  const isStateValid = Boolean(verifiedSignedState || cookieStateMatches);
+
+  const cookieMode = request.cookies.get('spotify_oauth_mode')?.value;
+  const mode: 'player' | 'setup' =
+    verifiedSignedState?.mode === 'player' ||
+    cookieMode === 'player' ||
+    process.env.NODE_ENV === 'production'
+      ? 'player'
+      : 'setup';
+
+  const rawNext = verifiedSignedState?.next ?? request.cookies.get('spotify_oauth_next')?.value;
+  const nextPath =
+    rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '/music';
 
   if (mode === 'setup' && process.env.NODE_ENV === 'production') {
     return NextResponse.json(
@@ -44,15 +68,10 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const { searchParams, origin } = new URL(request.url);
-  const error = searchParams.get('error');
-  const code = searchParams.get('code');
-  const returnedState = searchParams.get('state');
-  const expectedState = request.cookies.get('spotify_oauth_state')?.value;
-
   if (error) {
     if (mode === 'player') {
-      return NextResponse.redirect(`${origin}/music?spotify_player=denied`);
+      const sep = nextPath.includes('?') ? '&' : '?';
+      return NextResponse.redirect(`${origin}${nextPath}${sep}spotify_player=denied`);
     }
     return new NextResponse(
       `<h1>Spotify Authorization Cancelled</h1><p>${escapeHtml(error)}</p>`,
@@ -60,9 +79,12 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  if (!code || !returnedState || !expectedState || returnedState !== expectedState) {
+  if (!code || !isStateValid) {
+    if (mode === 'player') {
+      return NextResponse.redirect(`${origin}/profile?spotify_player=expired`);
+    }
     return new NextResponse(
-      `<h1>Invalid or expired OAuth state</h1><p>Please restart from <a href="/api/spotify/login?mode=${mode}">/api/spotify/login?mode=${mode}</a> using <code>http://127.0.0.1:3000</code>.</p>`,
+      `<h1>Invalid or expired OAuth state</h1><p>Please restart from <a href="/api/spotify/login?mode=${mode}">/api/spotify/login?mode=${mode}</a>.</p>`,
       { status: 400, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
     );
   }
@@ -70,6 +92,9 @@ export async function GET(request: NextRequest) {
   const result = await exchangeSpotifyAuthCode(code, origin);
 
   if (result.error || !result.refreshToken) {
+    if (mode === 'player') {
+      return NextResponse.redirect(`${origin}/profile?spotify_player=error`);
+    }
     return new NextResponse(
       `<h1>Token Exchange Failed</h1><p>${escapeHtml(result.error || 'No refresh token returned')}</p>`,
       { status: 500, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
@@ -78,10 +103,6 @@ export async function GET(request: NextRequest) {
 
   // Always update local dev .env.local so both localhost and 127.0.0.1 have the latest streaming scopes
   const savedLocally = saveRefreshTokenToEnvLocal(result.refreshToken);
-
-  const rawNext = request.cookies.get('spotify_oauth_next')?.value;
-  const nextPath =
-    rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '/music';
 
   if (mode === 'player') {
     const separator = nextPath.includes('?') ? '&' : '?';
@@ -126,5 +147,6 @@ export async function GET(request: NextRequest) {
   });
   response.cookies.delete('spotify_oauth_state');
   response.cookies.delete('spotify_oauth_mode');
+  response.cookies.delete('spotify_oauth_next');
   return response;
 }

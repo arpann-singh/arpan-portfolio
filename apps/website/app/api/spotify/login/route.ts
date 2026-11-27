@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSpotifyAuthorizeUrl } from '@/lib/spotify';
+import { createSignedOAuthState } from '@/lib/oauth-state';
 
 /**
  * Starts Spotify OAuth.
@@ -27,7 +28,10 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const state = crypto.randomBytes(16).toString('hex');
+  const secret = process.env.SPOTIFY_CLIENT_SECRET?.trim() || '';
+  const state = secret
+    ? createSignedOAuthState(secret, { mode, next: nextPath })
+    : crypto.randomBytes(16).toString('hex');
   const authorizeUrl = getSpotifyAuthorizeUrl(state, origin);
 
   if (!authorizeUrl) {
@@ -52,8 +56,8 @@ SPOTIFY_CLIENT_SECRET=your_client_secret_here</pre>
     httpOnly: true,
     sameSite: 'lax' as const,
     secure: process.env.NODE_ENV === 'production',
-    maxAge: 600,
-    path: '/api/spotify',
+    maxAge: 900,
+    path: '/',
   };
   response.cookies.set('spotify_oauth_state', state, cookieOpts);
   response.cookies.set('spotify_oauth_mode', mode, cookieOpts);
