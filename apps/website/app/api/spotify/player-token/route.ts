@@ -10,9 +10,12 @@ const SPOTIFY_TOKEN_ENDPOINT = 'https://accounts.spotify.com/api/token';
 export async function GET(request: NextRequest) {
   const clientId = process.env.SPOTIFY_CLIENT_ID?.trim();
   const clientSecret = process.env.SPOTIFY_CLIENT_SECRET?.trim();
+  const explicitlyLoggedOut = request.cookies.get('spotify_player_logged_out')?.value === '1';
   const cookieRefresh = request.cookies.get('spotify_player_refresh')?.value?.trim();
   const devFallbackRefresh =
-    process.env.NODE_ENV !== 'production' ? process.env.SPOTIFY_REFRESH_TOKEN?.trim() : undefined;
+    !explicitlyLoggedOut && process.env.NODE_ENV !== 'production'
+      ? process.env.SPOTIFY_REFRESH_TOKEN?.trim()
+      : undefined;
   const refreshToken = cookieRefresh || devFallbackRefresh;
 
   if (!clientId || !clientSecret || !refreshToken) {
@@ -35,6 +38,7 @@ export async function GET(request: NextRequest) {
         refresh_token: refreshToken,
       }),
       cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
     });
 
     if (!response.ok) {
@@ -88,5 +92,12 @@ export async function DELETE() {
     { status: 200, headers: { 'Cache-Control': 'no-store' } },
   );
   response.cookies.delete('spotify_player_refresh');
+  response.cookies.set('spotify_player_logged_out', '1', {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    maxAge: 60 * 60 * 24 * 30,
+    path: '/',
+  });
   return response;
 }

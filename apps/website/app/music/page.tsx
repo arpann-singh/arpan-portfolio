@@ -4,7 +4,7 @@ import { loadSiteShell } from '@/lib/site-defaults';
 import { fetchSpotifyMusicUniverseData } from '@/lib/spotify';
 import { MusicUniverseView } from '@/features/music/music-universe-view';
 
-export const revalidate = 300;
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'My Music Universe · Sonic Identity & Listening Analytics',

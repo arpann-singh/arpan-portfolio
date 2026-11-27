@@ -67,7 +67,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const result = await exchangeSpotifyAuthCode(code);
+  const result = await exchangeSpotifyAuthCode(code, origin);
 
   if (result.error || !result.refreshToken) {
     return new NextResponse(
@@ -79,8 +79,13 @@ export async function GET(request: NextRequest) {
   // Always update local dev .env.local so both localhost and 127.0.0.1 have the latest streaming scopes
   const savedLocally = saveRefreshTokenToEnvLocal(result.refreshToken);
 
+  const rawNext = request.cookies.get('spotify_oauth_next')?.value;
+  const nextPath =
+    rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '/music';
+
   if (mode === 'player') {
-    const response = NextResponse.redirect(`${origin}/music?spotify_player=connected`);
+    const separator = nextPath.includes('?') ? '&' : '?';
+    const response = NextResponse.redirect(`${origin}${nextPath}${separator}spotify_player=connected`);
     response.cookies.set('spotify_player_refresh', result.refreshToken, {
       httpOnly: true,
       sameSite: 'lax',
@@ -88,8 +93,10 @@ export async function GET(request: NextRequest) {
       maxAge: 60 * 60 * 24 * 30,
       path: '/',
     });
+    response.cookies.delete('spotify_player_logged_out');
     response.cookies.delete('spotify_oauth_state');
     response.cookies.delete('spotify_oauth_mode');
+    response.cookies.delete('spotify_oauth_next');
     return response;
   }
 

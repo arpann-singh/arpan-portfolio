@@ -1,6 +1,14 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import Link from 'next/link';
 import {
   Disc3,
@@ -35,6 +43,7 @@ export interface GlobalMusicTrackSelection {
   album: string;
   imageUrl?: string | undefined;
   spotifyUrl?: string | undefined;
+  youtubeVideoId?: string | undefined;
 }
 
 export function toSpotifyEmbedUrl(spotifyUrl?: string | undefined): string | null {
@@ -78,19 +87,29 @@ const GlobalMusicPlayerContext = createContext<GlobalMusicPlayerContextValue | n
 
 export function GlobalMusicPlayerProvider({ children }: { children: React.ReactNode }) {
   const [isMiniPlayerOpen, setMiniPlayerOpen] = useState(false);
-  // Default to 'youtube' so every visitor gets full-length tracks with zero login / zero Premium
+  // Logged-in Spotify Premium visitors auto-upgrade to 'spotify'; guests default to full-length 'youtube'
   const [engine, setEngineState] = useState<MusicEngineMode>('youtube');
+  const userManuallyPickedEngineRef = useRef(false);
   const [selectedTrack, setSelectedTrack] = useState<GlobalMusicTrackSelection | null>(null);
   const [spotifyConnected, setSpotifyConnected] = useState(false);
 
   const youtubePlayer = useYouTubeMusicPlayer();
   const spotifySdk = useSpotifyWebPlayer(true);
 
+  useEffect(() => {
+    if (spotifySdk.status === 'ready' && !userManuallyPickedEngineRef.current) {
+      setEngineState('spotify');
+    } else if (spotifySdk.status !== 'ready' && engine === 'spotify') {
+      setEngineState('youtube');
+    }
+  }, [spotifySdk.status, engine]);
+
   const effectiveEngine: MusicEngineMode =
     engine === 'spotify' && spotifySdk.status === 'ready' ? 'spotify' : 'youtube';
 
   const setEngine = useCallback(
     (nextMode: MusicEngineMode) => {
+      userManuallyPickedEngineRef.current = true;
       if (nextMode === 'spotify') {
         youtubePlayer.stop();
       } else if (spotifySdk.isPlaying) {
@@ -174,16 +193,29 @@ export function GlobalMusicPlayerProvider({ children }: { children: React.ReactN
         setMiniPlayerOpen(true);
       }
 
+      // Direct YouTube Search selection always streams in YouTube Audio mode
+      if (track.youtubeVideoId) {
+        if (spotifySdk.isPlaying) {
+          void spotifySdk.togglePlay();
+        }
+        setEngineState('youtube');
+        await youtubePlayer.playTrack(track, queue);
+        return;
+      }
+
       if (effectiveEngine === 'spotify' && track.spotifyUrl) {
         youtubePlayer.stop();
         const queueUrls = (queue ?? [])
           .map((q) => q.spotifyUrl)
           .filter((u): u is string => Boolean(u));
-        const started = await spotifySdk.playFromSpotifyUrl(track.spotifyUrl, queueUrls);
-        if (started) return;
+        await spotifySdk.playFromSpotifyUrl(track.spotifyUrl, queueUrls);
+        return;
       }
 
       // Full-length YouTube Audio playback (works for every visitor without login)
+      if (effectiveEngine === 'spotify') {
+        setEngineState('youtube');
+      }
       await youtubePlayer.playTrack(track, queue);
     },
     [effectiveEngine, spotifySdk, youtubePlayer],
@@ -193,7 +225,7 @@ export function GlobalMusicPlayerProvider({ children }: { children: React.ReactN
     if (effectiveEngine === 'spotify') {
       return {
         isPlaying: spotifySdk.isPlaying,
-        isLoading: false,
+        isLoading: spotifySdk.isLoading,
         errorMessage: spotifySdk.errorMessage,
         currentTrack: spotifySdk.currentTrack,
         positionMs: spotifySdk.positionMs,

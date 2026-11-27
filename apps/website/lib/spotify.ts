@@ -45,8 +45,12 @@ export interface SpotifyPeriodOverride {
   topArtists: MusicArtistItem[];
   topTracks: MusicTrackItem[];
   genres: GenreBreakdownItem[];
+  minutesStreamed?: string | undefined;
+  tracksCompleted?: string | undefined;
+  discoveryRate?: string | undefined;
   peakWindow?: string | undefined;
   subtitle?: string | undefined;
+  archetypeTagline?: string | undefined;
 }
 
 export interface SpotifyMusicData {
@@ -234,18 +238,27 @@ function hourZoneLabel(hour: number): string {
   return 'Night';
 }
 
-export function getSpotifyRedirectUri(): string {
-  return process.env.SPOTIFY_REDIRECT_URI?.trim() || DEFAULT_REDIRECT_URI;
+export function getSpotifyRedirectUri(requestOrigin?: string): string {
+  const configured = process.env.SPOTIFY_REDIRECT_URI?.trim();
+  if (configured) return configured;
+  if (
+    requestOrigin &&
+    !requestOrigin.includes('localhost') &&
+    !requestOrigin.includes('127.0.0.1')
+  ) {
+    return `${requestOrigin.replace(/\/$/, '')}/api/spotify/callback`;
+  }
+  return DEFAULT_REDIRECT_URI;
 }
 
-export function getSpotifyAuthorizeUrl(state: string): string | null {
+export function getSpotifyAuthorizeUrl(state: string, requestOrigin?: string): string | null {
   const clientId = process.env.SPOTIFY_CLIENT_ID?.trim();
   if (!clientId) return null;
 
   const params = new URLSearchParams({
     client_id: clientId,
     response_type: 'code',
-    redirect_uri: getSpotifyRedirectUri(),
+    redirect_uri: getSpotifyRedirectUri(requestOrigin),
     scope: SPOTIFY_SCOPES.join(' '),
     state,
     show_dialog: 'true',
@@ -253,7 +266,10 @@ export function getSpotifyAuthorizeUrl(state: string): string | null {
   return `https://accounts.spotify.com/authorize?${params.toString()}`;
 }
 
-export async function exchangeSpotifyAuthCode(code: string): Promise<{
+export async function exchangeSpotifyAuthCode(
+  code: string,
+  requestOrigin?: string,
+): Promise<{
   refreshToken: string | null;
   accessToken: string | null;
   scope: string | null;
@@ -266,47 +282,57 @@ export async function exchangeSpotifyAuthCode(code: string): Promise<{
       refreshToken: null,
       accessToken: null,
       scope: null,
-      error: 'Missing SPOTIFY_CLIENT_ID or SPOTIFY_CLIENT_SECRET in apps/website/.env.local.',
+      error: 'Missing SPOTIFY_CLIENT_ID or SPOTIFY_CLIENT_SECRET.',
     };
   }
 
-  const basic = Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
-  const response = await fetch(SPOTIFY_TOKEN_ENDPOINT, {
-    method: 'POST',
-    headers: {
-      Authorization: `Basic ${basic}`,
-      'Content-Type': 'application/x-www-form-urlencoded',
-    },
-    body: new URLSearchParams({
-      grant_type: 'authorization_code',
-      code,
-      redirect_uri: getSpotifyRedirectUri(),
-    }),
-    cache: 'no-store',
-  });
+  try {
+    const basic = Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
+    const response = await fetch(SPOTIFY_TOKEN_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        Authorization: `Basic ${basic}`,
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: getSpotifyRedirectUri(requestOrigin),
+      }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
+    });
 
-  const payload = (await response.json().catch(() => ({}))) as {
-    access_token?: string;
-    refresh_token?: string;
-    scope?: string;
-    error?: string;
-    error_description?: string;
-  };
+    const payload = (await response.json().catch(() => ({}))) as {
+      access_token?: string;
+      refresh_token?: string;
+      scope?: string;
+      error?: string;
+      error_description?: string;
+    };
 
-  if (!response.ok || !payload.refresh_token) {
+    if (!response.ok || !payload.refresh_token) {
+      return {
+        refreshToken: payload.refresh_token ?? null,
+        accessToken: payload.access_token ?? null,
+        scope: payload.scope ?? null,
+        error: payload.error_description || payload.error || `HTTP ${response.status}`,
+      };
+    }
+
     return {
-      refreshToken: payload.refresh_token ?? null,
+      refreshToken: payload.refresh_token,
       accessToken: payload.access_token ?? null,
       scope: payload.scope ?? null,
-      error: payload.error_description || payload.error || `HTTP ${response.status}`,
+    };
+  } catch {
+    return {
+      refreshToken: null,
+      accessToken: null,
+      scope: null,
+      error: 'Network error communicating with Spotify.',
     };
   }
-
-  return {
-    refreshToken: payload.refresh_token,
-    accessToken: payload.access_token ?? null,
-    scope: payload.scope ?? null,
-  };
 }
 
 let cachedAccessToken: { token: string; expiresAt: number } | null = null;
@@ -454,7 +480,10 @@ function mapTopTracks(tracks: SpotifyTrackRaw[]): MusicTrackItem[] {
   });
 }
 
-function buildGenresFromArtists(artists: SpotifyArtistRaw[]): GenreBreakdownItem[] {
+function buildGenresFromArtists(
+  artists: SpotifyArtistRaw[],
+  tracks: SpotifyTrackRaw[] = [],
+): GenreBreakdownItem[] {
   const counts = new Map<string, number>();
   artists.forEach((artist, idx) => {
     const weight = Math.max(1, 12 - idx);
@@ -467,21 +496,77 @@ function buildGenresFromArtists(artists: SpotifyArtistRaw[]): GenreBreakdownItem
 
   const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
   const totalWeight = sorted.reduce((acc, [, w]) => acc + w, 0);
-  if (sorted.length === 0 || totalWeight === 0) {
-    return [];
+  if (sorted.length > 0 && totalWeight > 0) {
+    return sorted.map(([genre, weight], idx) => {
+      const share = Math.max(6, Math.round((weight / totalWeight) * 100));
+      const hash = stableHash(genre);
+      const lowBpm = 90 + (hash % 28);
+      return {
+        id: `sp-genre-${idx}`,
+        name: titleCaseGenre(genre),
+        share,
+        delta: 'Live Spotify',
+        bpmRange: `${lowBpm}–${lowBpm + 18} BPM`,
+        subgenres: [titleCaseGenre(genre), 'Spotify Top Artists'],
+        barClass: GENRE_BAR_CLASSES[idx % GENRE_BAR_CLASSES.length]!,
+      };
+    });
   }
 
-  return sorted.map(([genre, weight], idx) => {
-    const share = Math.max(6, Math.round((weight / totalWeight) * 100));
-    const hash = stableHash(genre);
-    const lowBpm = 90 + (hash % 28);
+  // Spotify Web API omits genre tags for many regional/new artists.
+  // Derive honest sonic & artist rotation clusters from the user's real tracks and artists.
+  const buckets = new Map<string, { weight: number; tags: Set<string> }>();
+  const addBucket = (name: string, weight: number, tag: string) => {
+    const existing = buckets.get(name);
+    if (existing) {
+      existing.weight += weight;
+      if (tag && existing.tags.size < 3) existing.tags.add(tag);
+    } else {
+      buckets.set(name, { weight, tags: new Set(tag ? [tag] : []) });
+    }
+  };
+
+  tracks.forEach((track, idx) => {
+    const weight = Math.max(2, 14 - idx);
+    const titleAlbum = `${track.name} ${track.album?.name ?? ''}`;
+    const leadArtist = track.artists[0]?.name ?? 'Spotify Artist';
+    if (/\b(from\s+"|original motion picture|soundtrack|ost|bgm|theme|score)\b/i.test(titleAlbum)) {
+      addBucket('Film Score & Soundtracks', weight, leadArtist);
+    } else if (/\b(acoustic|unplugged|coke studio|live|stripped|session)\b/i.test(titleAlbum)) {
+      addBucket('Acoustic & Live Sessions', weight, leadArtist);
+    } else if (/\b(remix|club|synth|electro|lofi|lo-fi|beat)\b/i.test(titleAlbum)) {
+      addBucket('Electronic & Modern Remixes', weight, leadArtist);
+    } else if (track.artists.length >= 3) {
+      addBucket('Collaborative & Ensemble Cuts', weight, leadArtist);
+    } else {
+      addBucket('Indie & Contemporary Rotation', weight, leadArtist);
+    }
+  });
+
+  // Ensure rich breakdown by supplementing with top artists if fewer than 3 buckets matched
+  if (buckets.size < 3 && artists.length > 0) {
+    artists.slice(0, 5).forEach((artist, idx) => {
+      const weight = Math.max(2, 10 - idx * 1.5);
+      addBucket(`${artist.name} Rotation`, weight, 'Spotify Heavy Rotation');
+    });
+  }
+
+  const bucketList = [...buckets.entries()].sort((a, b) => b[1].weight - a[1].weight).slice(0, 6);
+  const bucketTotal = bucketList.reduce((sum, [, v]) => sum + v.weight, 0);
+  if (bucketList.length === 0 || bucketTotal === 0) return [];
+
+  return bucketList.map(([name, info], idx) => {
+    const share = Math.max(8, Math.round((info.weight / bucketTotal) * 100));
+    const hash = stableHash(name);
+    const lowBpm = 92 + (hash % 24);
+    const subgenres = [...info.tags];
     return {
-      id: `sp-genre-${idx}`,
-      name: titleCaseGenre(genre),
+      id: `sp-vibe-${idx}`,
+      name,
       share,
       delta: 'Live Spotify',
       bpmRange: `${lowBpm}–${lowBpm + 18} BPM`,
-      subgenres: [titleCaseGenre(genre), 'Spotify Top Artists'],
+      subgenres: subgenres.length > 0 ? subgenres : ['Spotify Rotation'],
       barClass: GENRE_BAR_CLASSES[idx % GENRE_BAR_CLASSES.length]!,
     };
   });
@@ -595,7 +680,7 @@ function mapRecentlyPlayed(
 function buildCircadianFromRecent(
   recentItems: SpotifyRecentItemRaw[],
 ): SpotifyCircadianSlot[] | null {
-  if (recentItems.length < 6) return null;
+  if (recentItems.length < 4) return null;
   const buckets = new Array<number>(24).fill(0);
 
   for (const item of recentItems) {
@@ -613,6 +698,92 @@ function buildCircadianFromRecent(
     pct: Math.max(8, Math.round((count / maxCount) * 100)),
     zone: hourZoneLabel(hour),
   }));
+}
+
+function computePeakWindowFromRecent(recentItems: SpotifyRecentItemRaw[]): string | undefined {
+  if (recentItems.length < 3) return undefined;
+  const counts = new Array<number>(24).fill(0);
+  for (const item of recentItems) {
+    const ms = Date.parse(item.played_at);
+    if (!Number.isFinite(ms)) continue;
+    const istHour = new Date(ms + 5.5 * 60 * 60 * 1000).getUTCHours();
+    counts[istHour] = (counts[istHour] ?? 0) + 1;
+  }
+
+  let bestStart = 22;
+  let bestSum = -1;
+  for (let start = 0; start < 24; start += 1) {
+    let sum = 0;
+    for (let offset = 0; offset < 4; offset += 1) {
+      sum += counts[(start + offset) % 24] ?? 0;
+    }
+    if (sum > bestSum) {
+      bestSum = sum;
+      bestStart = start;
+    }
+  }
+
+  const endHour = (bestStart + 4) % 24;
+  return `${bestStart.toString().padStart(2, '0')}:00 – ${endHour.toString().padStart(2, '0')}:00 IST`;
+}
+
+function estimatePeriodListeningStats(
+  recentItems: SpotifyRecentItemRaw[],
+  tracks: SpotifyTrackRaw[],
+  horizonMultiplier: number,
+  lateNightOnly = false,
+): { minutesStreamed: string; tracksCompleted: string; discoveryRate: string } {
+  const pool = lateNightOnly
+    ? recentItems.filter((item) => {
+        const ms = Date.parse(item.played_at);
+        if (!Number.isFinite(ms)) return false;
+        const hour = new Date(ms + 5.5 * 60 * 60 * 1000).getUTCHours();
+        return hour >= 22 || hour <= 4;
+      })
+    : recentItems;
+
+  const avgTrackMs =
+    tracks.length > 0
+      ? tracks.reduce((sum, t) => sum + (t.duration_ms || 210_000), 0) / tracks.length
+      : 210_000;
+  const avgTrackMins = Math.max(2.2, avgTrackMs / 60_000);
+
+  let estMonthlyMins = 1800;
+  if (recentItems.length >= 4) {
+    const recentTotalMins =
+      recentItems.reduce((sum, r) => sum + (r.track?.duration_ms || avgTrackMs), 0) / 60_000;
+    const timestamps = recentItems
+      .map((r) => Date.parse(r.played_at))
+      .filter((ms) => Number.isFinite(ms));
+    const newest = Math.max(...timestamps);
+    const oldest = Math.min(...timestamps);
+    const spanDays = Math.max(0.5, (newest - oldest) / (1000 * 60 * 60 * 24));
+    const dailyMins = Math.max(25, Math.min(340, recentTotalMins / spanDays));
+    estMonthlyMins = Math.round(dailyMins * 28);
+  }
+
+  const lateShare =
+    recentItems.length > 0 ? Math.max(0.2, pool.length / recentItems.length) : 0.45;
+  const finalMins = Math.max(
+    45,
+    Math.round(estMonthlyMins * horizonMultiplier * (lateNightOnly ? lateShare : 1)),
+  );
+  const finalTracks = Math.max(tracks.length, Math.round(finalMins / avgTrackMins));
+
+  const varietySource = pool.length >= 4 ? pool.map((r) => r.track) : tracks;
+  const uniqueArtistIds = new Set(
+    varietySource.flatMap((t) => t.artists.map((a) => a.id || a.name)),
+  );
+  const varietyPct =
+    varietySource.length > 0
+      ? Math.min(98, Math.max(12, Math.round((uniqueArtistIds.size / varietySource.length) * 100)))
+      : 40;
+
+  return {
+    minutesStreamed: finalMins.toLocaleString('en-US'),
+    tracksCompleted: finalTracks.toLocaleString('en-US'),
+    discoveryRate: `${varietyPct}% Artist Variety`,
+  };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -648,7 +819,7 @@ export async function fetchSpotifyDefaultTrack(): Promise<SpotifyNowPlaying | nu
   const topRaw = await spotifyGet<SpotifyPagedResponse<SpotifyTrackRaw>>(
     accessToken,
     '/me/top/tracks?time_range=short_term&limit=1',
-    300,
+    60,
   );
   const track = topRaw?.items?.[0];
   if (!track) return null;
@@ -665,9 +836,16 @@ export async function fetchSpotifyDefaultTrack(): Promise<SpotifyNowPlaying | nu
   };
 }
 
-export async function fetchSpotifyMusicUniverseData(): Promise<SpotifyMusicData | null> {
+export async function fetchSpotifyMusicUniverseData(options?: {
+  fresh?: boolean;
+}): Promise<SpotifyMusicData | null> {
   const accessToken = await getSpotifyAccessToken();
   if (!accessToken) return lastKnownMusicData;
+
+  const fresh = Boolean(options?.fresh);
+  const profileTtl = fresh ? undefined : 300;
+  const shortTtl = fresh ? undefined : 60;
+  const longTtl = fresh ? undefined : 120;
 
   const [
     profile,
@@ -680,41 +858,40 @@ export async function fetchSpotifyMusicUniverseData(): Promise<SpotifyMusicData 
     recentRaw,
     currentlyPlayingRaw,
   ] = await Promise.all([
-    spotifyGet<SpotifyProfileRaw>(accessToken, '/me', 3600),
+    spotifyGet<SpotifyProfileRaw>(accessToken, '/me', profileTtl),
     spotifyGet<SpotifyPagedResponse<SpotifyArtistRaw>>(
       accessToken,
       '/me/top/artists?time_range=short_term&limit=10',
-      300,
+      shortTtl,
     ),
     spotifyGet<SpotifyPagedResponse<SpotifyArtistRaw>>(
       accessToken,
       '/me/top/artists?time_range=medium_term&limit=10',
-      600,
+      shortTtl,
     ),
     spotifyGet<SpotifyPagedResponse<SpotifyArtistRaw>>(
       accessToken,
       '/me/top/artists?time_range=long_term&limit=10',
-      1800,
+      longTtl,
     ),
     spotifyGet<SpotifyPagedResponse<SpotifyTrackRaw>>(
       accessToken,
       '/me/top/tracks?time_range=short_term&limit=10',
-      300,
+      shortTtl,
     ),
     spotifyGet<SpotifyPagedResponse<SpotifyTrackRaw>>(
       accessToken,
       '/me/top/tracks?time_range=medium_term&limit=10',
-      600,
+      shortTtl,
     ),
     spotifyGet<SpotifyPagedResponse<SpotifyTrackRaw>>(
       accessToken,
       '/me/top/tracks?time_range=long_term&limit=10',
-      1800,
+      longTtl,
     ),
     spotifyGet<SpotifyPagedResponse<SpotifyRecentItemRaw>>(
       accessToken,
       '/me/player/recently-played?limit=50',
-      120,
     ),
     spotifyGet<SpotifyCurrentlyPlayingRaw>(accessToken, '/me/player/currently-playing'),
   ]);
@@ -750,9 +927,13 @@ export async function fetchSpotifyMusicUniverseData(): Promise<SpotifyMusicData 
       }
     : null;
 
+  const livePeakWindow = computePeakWindowFromRecent(recentItems);
+
   const buildPeriod = (
     artists: SpotifyArtistRaw[],
     tracks: SpotifyTrackRaw[],
+    horizonMultiplier: number,
+    lateNightOnly = false,
   ): SpotifyPeriodOverride | undefined => {
     if (artists.length === 0 && tracks.length === 0) return undefined;
     const mappedArtists = mapTopArtists(artists, tracks);
@@ -760,12 +941,36 @@ export async function fetchSpotifyMusicUniverseData(): Promise<SpotifyMusicData 
     const uniqueArtistNames = new Set([
       ...artists.map((a) => a.name),
       ...tracks.flatMap((t) => t.artists.map((a) => a.name)),
+      ...recentItems.flatMap((r) => r.track.artists.map((a) => a.name)),
     ]);
+    const stats = estimatePeriodListeningStats(
+      recentItems,
+      tracks,
+      horizonMultiplier,
+      lateNightOnly,
+    );
+    const topNames = mappedArtists.slice(0, 3).map((a) => a.name);
+    const leadTrack = mappedTracks[0]?.title;
+    const subtitle =
+      topNames.length > 0
+        ? `Live Spotify rotation led by ${topNames.join(', ')}.`
+        : undefined;
+    const archetypeTagline =
+      topNames.length > 0 && leadTrack
+        ? `Heavy rotation anchored by ${topNames.join(', ')}, with "${leadTrack}" leading the queue.`
+        : subtitle;
+
     return {
       uniqueArtists: uniqueArtistNames.size,
       topArtists: mappedArtists,
       topTracks: mappedTracks,
-      genres: buildGenresFromArtists(artists),
+      genres: buildGenresFromArtists(artists, tracks),
+      minutesStreamed: stats.minutesStreamed,
+      tracksCompleted: stats.tracksCompleted,
+      discoveryRate: stats.discoveryRate,
+      peakWindow: lateNightOnly ? '22:00 – 04:00 IST' : livePeakWindow,
+      subtitle,
+      archetypeTagline,
     };
   };
 
@@ -788,13 +993,13 @@ export async function fetchSpotifyMusicUniverseData(): Promise<SpotifyMusicData 
     }
   }
 
-  const shortOverride = buildPeriod(sArtists, sTracks);
-  const mediumOverride = buildPeriod(mArtists, mTracks);
-  const longOverride = buildPeriod(lArtists, lTracks);
+  const shortOverride = buildPeriod(sArtists, sTracks, 1);
+  const mediumOverride = buildPeriod(mArtists, mTracks, 6);
+  const longOverride = buildPeriod(lArtists, lTracks, 18);
   const lateOverride =
     uniqueLateNightTracks.length >= 3
-      ? buildPeriod(sArtists.length > 0 ? sArtists : lArtists, uniqueLateNightTracks)
-      : shortOverride;
+      ? buildPeriod(sArtists.length > 0 ? sArtists : lArtists, uniqueLateNightTracks, 1, true)
+      : buildPeriod(sArtists, sTracks, 1, true);
 
   const allTracksPool = [...sTracks, ...mTracks, ...lTracks, ...recentItems.map((r) => r.track)];
   const mostPlayedAlbums = buildAlbumsFromTracks(allTracksPool);
@@ -832,5 +1037,11 @@ export function mergePeriodSnapshot(
     topArtists: override.topArtists.length > 0 ? override.topArtists : base.topArtists,
     topTracks: override.topTracks.length > 0 ? override.topTracks : base.topTracks,
     genres: override.genres.length > 0 ? override.genres : base.genres,
+    minutesStreamed: override.minutesStreamed ?? base.minutesStreamed,
+    tracksCompleted: override.tracksCompleted ?? base.tracksCompleted,
+    discoveryRate: override.discoveryRate ?? base.discoveryRate,
+    peakWindow: override.peakWindow ?? base.peakWindow,
+    subtitle: override.subtitle ?? base.subtitle,
+    archetypeTagline: override.archetypeTagline ?? base.archetypeTagline,
   };
 }

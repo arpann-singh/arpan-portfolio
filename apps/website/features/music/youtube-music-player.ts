@@ -52,6 +52,7 @@ export interface YouTubeTrackMeta {
   album: string;
   imageUrl?: string | undefined;
   spotifyUrl?: string | undefined;
+  youtubeVideoId?: string | undefined;
 }
 
 export interface YouTubeCandidateInfo {
@@ -391,7 +392,16 @@ export function useYouTubeMusicPlayer(): YouTubeMusicPlayerController {
       }
 
       try {
-        const candidates = await resolveYouTubeCandidates(track.title, track.artist);
+        const candidates: YouTubeCandidateInfo[] = track.youtubeVideoId
+          ? [
+              {
+                videoId: track.youtubeVideoId,
+                title: track.title,
+                channel: track.artist,
+                duration: '',
+              },
+            ]
+          : await resolveYouTubeCandidates(track.title, track.artist);
         if (candidates.length === 0) {
           candidatesRef.current = [];
           candidateIndexRef.current = 0;

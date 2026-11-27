@@ -8,8 +8,17 @@ import { getSpotifyAuthorizeUrl } from '@/lib/spotify';
  * - Default mode is the local-dev-only owner setup helper for obtaining `SPOTIFY_REFRESH_TOKEN`.
  */
 export async function GET(request: NextRequest) {
-  const { searchParams } = new URL(request.url);
+  const url = new URL(request.url);
+  if (url.hostname === 'localhost') {
+    url.hostname = '127.0.0.1';
+    return NextResponse.redirect(url.toString());
+  }
+
+  const { searchParams, origin } = url;
   const mode = searchParams.get('mode') === 'player' ? 'player' : 'setup';
+  const rawNext = searchParams.get('next');
+  const nextPath =
+    rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '/music';
 
   if (mode === 'setup' && process.env.NODE_ENV === 'production') {
     return NextResponse.json(
@@ -19,7 +28,7 @@ export async function GET(request: NextRequest) {
   }
 
   const state = crypto.randomBytes(16).toString('hex');
-  const authorizeUrl = getSpotifyAuthorizeUrl(state);
+  const authorizeUrl = getSpotifyAuthorizeUrl(state, origin);
 
   if (!authorizeUrl) {
     const html = `<!doctype html>
@@ -48,5 +57,6 @@ SPOTIFY_CLIENT_SECRET=your_client_secret_here</pre>
   };
   response.cookies.set('spotify_oauth_state', state, cookieOpts);
   response.cookies.set('spotify_oauth_mode', mode, cookieOpts);
+  response.cookies.set('spotify_oauth_next', nextPath, cookieOpts);
   return response;
 }

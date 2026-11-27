@@ -48,6 +48,7 @@ interface SpotifySdkPlayer {
   connect: () => Promise<boolean>;
   disconnect: () => void;
   activateElement?: () => Promise<void>;
+  resume?: () => Promise<void>;
   togglePlay: () => Promise<void>;
   previousTrack: () => Promise<void>;
   nextTrack: () => Promise<void>;
@@ -101,9 +102,6 @@ export function toSpotifyUri(spotifyUrl?: string | undefined): string | null {
 }
 
 export function getSpotifyPlayerLoginHref(): string {
-  if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
-    return `http://127.0.0.1:${window.location.port || '3000'}/api/spotify/login?mode=player`;
-  }
   return '/api/spotify/login?mode=player';
 }
 
@@ -120,6 +118,7 @@ function formatMs(ms: number): string {
 
 export interface SpotifyWebPlayerController {
   status: SpotifySdkStatus;
+  isLoading: boolean;
   errorMessage: string | null;
   deviceId: string | null;
   isPlaying: boolean;
@@ -140,6 +139,7 @@ export interface SpotifyWebPlayerController {
 
 export function useSpotifyWebPlayer(enabled: boolean): SpotifyWebPlayerController {
   const [status, setStatus] = useState<SpotifySdkStatus>(enabled ? 'checking' : 'disconnected');
+  const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [deviceId, setDeviceId] = useState<string | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -203,9 +203,23 @@ export function useSpotifyWebPlayer(enabled: boolean): SpotifyWebPlayerControlle
         if (cancelled) return;
         const payload = raw as { device_id?: string };
         if (payload.device_id) {
-          setDeviceId(payload.device_id);
+          const readyDeviceId = payload.device_id;
+          setDeviceId(readyDeviceId);
           setStatus('ready');
           setErrorMessage(null);
+          // Register this browser device with Spotify Connect so PUT /me/player/play works immediately
+          void (async () => {
+            const token = tokenRef.current || (await fetchFreshToken()).token;
+            if (!token || cancelled) return;
+            await fetch('https://api.spotify.com/v1/me/player', {
+              method: 'PUT',
+              headers: {
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({ device_ids: [readyDeviceId], play: false }),
+            }).catch(() => {});
+          })();
         }
       });
 
@@ -220,6 +234,7 @@ export function useSpotifyWebPlayer(enabled: boolean): SpotifyWebPlayerControlle
         const state = raw as SpotifyPlaybackState | null;
         if (!state) {
           setIsPlaying(false);
+          setIsLoading(false);
           return;
         }
         const trk = state.track_window?.current_track;
@@ -236,6 +251,7 @@ export function useSpotifyWebPlayer(enabled: boolean): SpotifyWebPlayerControlle
             durationMs: state.duration || trk.duration_ms || 0,
           });
         }
+        setIsLoading(false);
         setIsPlaying(!state.paused);
         setPositionMs(state.position ?? 0);
         setDurationMs(state.duration ?? trk?.duration_ms ?? 0);
@@ -244,33 +260,37 @@ export function useSpotifyWebPlayer(enabled: boolean): SpotifyWebPlayerControlle
       player.addListener('account_error', (raw) => {
         if (cancelled) return;
         const msg = (raw as { message?: string })?.message;
+        setIsLoading(false);
         setStatus('premium_required');
         setErrorMessage(
           msg ||
-            'Spotify Web Playback SDK requires a Spotify Premium account. Using Embed fallback.',
+            'Spotify Web Playback SDK requires a Spotify Premium account. Using YouTube audio.',
         );
       });
 
       player.addListener('authentication_error', (raw) => {
         if (cancelled) return;
         const msg = (raw as { message?: string })?.message;
+        setIsLoading(false);
         setStatus('disconnected');
-        setErrorMessage(msg || 'Spotify session expired. Reconnect to resume full playback.');
+        setErrorMessage(msg || 'Spotify session expired. Click Spotify Login to reconnect.');
       });
 
       player.addListener('initialization_error', (raw) => {
         if (cancelled) return;
         const msg = (raw as { message?: string })?.message;
+        setIsLoading(false);
         setStatus('error');
         setErrorMessage(
           msg ||
-            'Browser DRM (Widevine) is disabled. Enable Protected Content in Brave for full playback.',
+            'Browser DRM (Widevine) is disabled. Enable Widevine in brave://settings/extensions for Spotify playback.',
         );
       });
 
       player.addListener('playback_error', (raw) => {
         if (cancelled) return;
         const msg = (raw as { message?: string })?.message;
+        setIsLoading(false);
         setErrorMessage(msg || 'Spotify playback error occurred.');
       });
 
@@ -333,9 +353,15 @@ export function useSpotifyWebPlayer(enabled: boolean): SpotifyWebPlayerControlle
       const uri = toSpotifyUri(spotifyUrl);
       if (!uri) return false;
 
+      // IMPORTANT: activateElement() must be called synchronously inside the click gesture
+      // before any await so Chrome/Brave unlocks the audio element for full playback.
+      const activatePromise = playerRef.current?.activateElement?.();
+      setIsLoading(true);
+      setErrorMessage(null);
+
       try {
-        if (playerRef.current?.activateElement) {
-          await playerRef.current.activateElement();
+        if (activatePromise) {
+          await activatePromise.catch(() => {});
         }
 
         let token = tokenRef.current;
@@ -356,17 +382,44 @@ export function useSpotifyWebPlayer(enabled: boolean): SpotifyWebPlayerControlle
           body = { context_uri: uri };
         }
 
-        const res = await fetch(
-          `https://api.spotify.com/v1/me/player/play?device_id=${encodeURIComponent(deviceId)}`,
-          {
+        const sendPlay = (bearer: string) =>
+          fetch(
+            `https://api.spotify.com/v1/me/player/play?device_id=${encodeURIComponent(deviceId)}`,
+            {
+              method: 'PUT',
+              headers: {
+                Authorization: `Bearer ${bearer}`,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify(body),
+            },
+          );
+
+        let res = await sendPlay(token);
+
+        // Retry once with a fresh token if expired
+        if (res.status === 401) {
+          tokenRef.current = null;
+          const fresh = await fetchFreshToken();
+          if (fresh.token) {
+            token = fresh.token;
+            res = await sendPlay(token);
+          }
+        }
+
+        // If Spotify Connect hasn't activated this browser device yet (404), transfer and retry
+        if (res.status === 404) {
+          await fetch('https://api.spotify.com/v1/me/player', {
             method: 'PUT',
             headers: {
               Authorization: `Bearer ${token}`,
               'Content-Type': 'application/json',
             },
-            body: JSON.stringify(body),
-          },
-        );
+            body: JSON.stringify({ device_ids: [deviceId], play: false }),
+          }).catch(() => {});
+          await new Promise((r) => setTimeout(r, 350));
+          res = await sendPlay(token);
+        }
 
         if (res.status === 403) {
           setStatus('premium_required');
@@ -376,15 +429,21 @@ export function useSpotifyWebPlayer(enabled: boolean): SpotifyWebPlayerControlle
 
         if (!res.ok) {
           const errText = await res.text().catch(() => '');
-          setErrorMessage(`Could not start track (${res.status}). ${errText.slice(0, 100)}`);
+          setErrorMessage(`Could not start Spotify track (${res.status}). ${errText.slice(0, 120)}`);
           return false;
         }
+
+        // Ensure browser audio element actually resumes after remote Play command
+        await new Promise((r) => setTimeout(r, 140));
+        await playerRef.current?.resume?.().catch(() => {});
 
         setErrorMessage(null);
         return true;
       } catch {
-        setErrorMessage('Network error while starting playback.');
+        setErrorMessage('Network error while starting Spotify playback.');
         return false;
+      } finally {
+        setIsLoading(false);
       }
     },
     [status, deviceId, fetchFreshToken],
@@ -392,8 +451,9 @@ export function useSpotifyWebPlayer(enabled: boolean): SpotifyWebPlayerControlle
 
   const togglePlay = useCallback(async () => {
     if (!playerRef.current) return;
-    if (playerRef.current.activateElement) {
-      await playerRef.current.activateElement();
+    const activatePromise = playerRef.current.activateElement?.();
+    if (activatePromise) {
+      await activatePromise.catch(() => {});
     }
     await playerRef.current.togglePlay();
   }, []);
@@ -434,6 +494,7 @@ export function useSpotifyWebPlayer(enabled: boolean): SpotifyWebPlayerControlle
     playerRef.current = null;
     tokenRef.current = null;
     setDeviceId(null);
+    setIsLoading(false);
     setIsPlaying(false);
     setCurrentTrack(null);
     setStatus('disconnected');
@@ -443,6 +504,7 @@ export function useSpotifyWebPlayer(enabled: boolean): SpotifyWebPlayerControlle
 
   return {
     status,
+    isLoading,
     errorMessage,
     deviceId,
     isPlaying,

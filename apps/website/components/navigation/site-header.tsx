@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -10,6 +11,7 @@ import {
   Globe,
   Headphones,
   Home,
+  LogIn,
   Mail,
   Palette,
   Sparkles,
@@ -71,6 +73,38 @@ export function SiteHeader({ siteName, navigation, availability }: SiteHeaderPro
     useGlobalMusicPlayer();
   const isMusicPlaying = unifiedPlayer.isPlaying;
   const activeSongLabel = unifiedPlayer.currentTrack?.title ?? selectedTrack?.title;
+
+  const [authSession, setAuthSession] = useState<{
+    spotify: { connected: true; name: string; avatarUrl?: string | undefined } | null;
+    youtube: { connected: true; name: string; avatarUrl?: string | undefined } | null;
+  } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch('/api/auth/me', { cache: 'no-store' });
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as {
+          spotify?: { connected: true; name: string; avatarUrl?: string } | null;
+          youtube?: { connected: true; name: string; avatarUrl?: string } | null;
+        };
+        if (cancelled) return;
+        setAuthSession({
+          spotify: data.spotify ?? null,
+          youtube: data.youtube ?? null,
+        });
+      } catch {
+        // ignore transient network errors
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname]);
+
+  const loggedInUser = authSession?.spotify ?? authSession?.youtube ?? null;
+  const isProfileActive = pathname === '/profile' || pathname.startsWith('/profile/');
 
   const hasExplicitMusicItem = navigation.items.some(
     (item) => item.id === 'music' || (item.target.kind === 'route' && item.target.route === '/music'),
@@ -153,8 +187,51 @@ export function SiteHeader({ siteName, navigation, availability }: SiteHeaderPro
             </Link>
           </div>
 
-          {/* Top Header Right: CLI Toggle & Availability Status Badge */}
+          {/* Top Header Right: Profile/Login, CLI Toggle & Availability Status Badge */}
           <div className="flex items-center gap-2">
+            <Link
+              href="/profile"
+              aria-current={isProfileActive ? 'page' : undefined}
+              title={
+                loggedInUser
+                  ? `Signed in as ${loggedInUser.name} · View Profile`
+                  : 'Login with Spotify or YouTube'
+              }
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 backdrop-blur-xs studio-type-mono text-[10px] uppercase transition-colors',
+                isProfileActive
+                  ? 'border-accent bg-accent/15 text-accent font-semibold'
+                  : 'border-hairline/80 bg-surface/60 hover:bg-surface hover:border-ink/30 text-ink-muted hover:text-ink',
+              )}
+            >
+              {loggedInUser ? (
+                <>
+                  {loggedInUser.avatarUrl ? (
+                    <img
+                      src={loggedInUser.avatarUrl}
+                      alt={loggedInUser.name}
+                      className="h-4 w-4 rounded-full object-cover"
+                    />
+                  ) : (
+                    <User className="h-3 w-3 text-accent" />
+                  )}
+                  <span className="max-w-[78px] sm:max-w-[110px] truncate font-medium text-ink">
+                    {loggedInUser.name}
+                  </span>
+                  <span
+                    className={cn(
+                      'h-1.5 w-1.5 rounded-full shrink-0',
+                      authSession?.spotify ? 'bg-emerald-500' : 'bg-rose-500',
+                    )}
+                  />
+                </>
+              ) : (
+                <>
+                  <LogIn className="h-3 w-3 text-accent" />
+                  <span className="font-medium">Login</span>
+                </>
+              )}
+            </Link>
             <button
               type="button"
               onClick={toggleCli}
@@ -171,7 +248,7 @@ export function SiteHeader({ siteName, navigation, availability }: SiteHeaderPro
               data-cms-type="text"
               data-cms-title="Header Availability Badge"
               data-cms-section="Header"
-              className="flex items-center gap-2 px-3 py-1 rounded-full border border-hairline/80 bg-surface/60 backdrop-blur-xs studio-type-mono text-[10px] uppercase text-ink-muted cursor-pointer"
+              className="hidden sm:flex items-center gap-2 px-3 py-1 rounded-full border border-hairline/80 bg-surface/60 backdrop-blur-xs studio-type-mono text-[10px] uppercase text-ink-muted cursor-pointer"
             >
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
               <span className="text-ink font-medium">Available</span>

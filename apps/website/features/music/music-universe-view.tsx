@@ -38,7 +38,11 @@ import type { SpotifyMusicData } from '@/lib/spotify';
 import { cn } from '@/lib/cn';
 import { useAlbumPalette } from '@/lib/album-color';
 import { useGlobalMusicPlayer } from '@/components/music/global-music-player-context';
-import { SpotifyFullPlayerDeck } from './spotify-web-player';
+import {
+  SpotifyFullPlayerDeck,
+  getSpotifyPlayerLoginHref,
+} from './spotify-web-player';
+import { MusicSearchBar } from './music-search-bar';
 
 /* -------------------------------------------------------------------------- */
 /*                               Data Models                                  */
@@ -2212,20 +2216,50 @@ export function MusicUniverseView({
   shell: ResolvedSiteShell;
   spotifyData?: SpotifyMusicData | null;
 }) {
+  const [liveSpotifyData, setLiveSpotifyData] = useState<SpotifyMusicData | null>(
+    spotifyData ?? null,
+  );
+  const [isRefreshingStats, setIsRefreshingStats] = useState(false);
+
+  useEffect(() => {
+    if (spotifyData) {
+      setLiveSpotifyData(spotifyData);
+    }
+  }, [spotifyData]);
+
+  const handleRefreshSpotifyStats = useCallback(async () => {
+    setIsRefreshingStats(true);
+    try {
+      const res = await fetch('/api/spotify/stats', { cache: 'no-store' });
+      if (!res.ok) return;
+      const payload = (await res.json()) as {
+        connected?: boolean;
+        data?: SpotifyMusicData | null;
+      };
+      if (payload.connected && payload.data) {
+        setLiveSpotifyData(payload.data);
+      }
+    } catch {
+      // keep existing data on transient network errors
+    } finally {
+      setIsRefreshingStats(false);
+    }
+  }, []);
+
   const defaultCreatorName =
-    spotifyData?.profileName?.trim() || shell.profile.displayName.trim() || 'ARPAN SINGH';
-  const isSpotifyConnected = Boolean(spotifyData?.connected);
+    liveSpotifyData?.profileName?.trim() || shell.profile.displayName.trim() || 'ARPAN SINGH';
+  const isSpotifyConnected = Boolean(liveSpotifyData?.connected);
 
   // Merge live Spotify datasets over curated defaults when connected
   const resolvedPeriods = useMemo<Record<TimePeriodId, PeriodSnapshot>>(() => {
-    if (!spotifyData?.connected) {
+    if (!liveSpotifyData?.connected) {
       return PERIOD_SNAPSHOTS;
     }
     const keys: TimePeriodId[] = ['4_weeks', '6_months', 'all_time', 'late_night'];
     const merged = { ...PERIOD_SNAPSHOTS };
     for (const key of keys) {
       const base = PERIOD_SNAPSHOTS[key];
-      const override = spotifyData.periods[key];
+      const override = liveSpotifyData.periods[key];
       if (!override) continue;
       merged[key] = {
         ...base,
@@ -2233,34 +2267,103 @@ export function MusicUniverseView({
         topArtists: override.topArtists.length > 0 ? override.topArtists : base.topArtists,
         topTracks: override.topTracks.length > 0 ? override.topTracks : base.topTracks,
         genres: override.genres.length > 0 ? override.genres : base.genres,
+        minutesStreamed: override.minutesStreamed ?? base.minutesStreamed,
+        tracksCompleted: override.tracksCompleted ?? base.tracksCompleted,
+        discoveryRate: override.discoveryRate ?? base.discoveryRate,
+        peakWindow: override.peakWindow ?? base.peakWindow,
+        subtitle: override.subtitle ?? base.subtitle,
+        archetypeTagline: override.archetypeTagline ?? base.archetypeTagline,
       };
     }
     return merged;
-  }, [spotifyData]);
+  }, [liveSpotifyData]);
 
   const resolvedAlbums = useMemo<AlbumShowcaseItem[]>(
     () =>
-      spotifyData?.connected && spotifyData.mostPlayedAlbums.length > 0
-        ? spotifyData.mostPlayedAlbums
+      liveSpotifyData?.connected && liveSpotifyData.mostPlayedAlbums.length > 0
+        ? liveSpotifyData.mostPlayedAlbums
         : MOST_PLAYED_ALBUMS,
-    [spotifyData],
+    [liveSpotifyData],
   );
 
   const resolvedRecentPlays = useMemo<RecentPlayItem[]>(
     () =>
-      spotifyData?.connected && spotifyData.recentlyPlayed.length > 0
-        ? spotifyData.recentlyPlayed
+      liveSpotifyData?.connected && liveSpotifyData.recentlyPlayed.length > 0
+        ? liveSpotifyData.recentlyPlayed
         : RECENTLY_PLAYED_SONGS,
-    [spotifyData],
+    [liveSpotifyData],
   );
 
   const resolvedCircadian = useMemo(
     () =>
-      spotifyData?.connected && spotifyData.circadian24h && spotifyData.circadian24h.length === 24
-        ? spotifyData.circadian24h
+      liveSpotifyData?.connected &&
+      liveSpotifyData.circadian24h &&
+      liveSpotifyData.circadian24h.length === 24
+        ? liveSpotifyData.circadian24h
         : CIRCADIAN_24H_ACTIVITY,
-    [spotifyData],
+    [liveSpotifyData],
   );
+
+  const resolvedTemporalEras = useMemo(() => {
+    if (!liveSpotifyData?.connected) return TEMPORAL_ERAS;
+    const formatTopArtists = (period: PeriodSnapshot) =>
+      period.topArtists
+        .slice(0, 3)
+        .map((a) => a.name)
+        .join(', ');
+    const formatTopGenres = (period: PeriodSnapshot) =>
+      period.genres
+        .slice(0, 3)
+        .map((g) => g.name)
+        .join(' · ');
+
+    const nightSlots = resolvedCircadian.filter(
+      (s) => Number.parseInt(s.hour, 10) >= 22 || Number.parseInt(s.hour, 10) <= 4,
+    );
+    const totalPct = resolvedCircadian.reduce((acc, s) => acc + s.pct, 0) || 1;
+    const nightPct = Math.round(
+      (nightSlots.reduce((acc, s) => acc + s.pct, 0) / totalPct) * 100,
+    );
+
+    return [
+      {
+        year: 'ALL-TIME',
+        phase: 'Long-Term Core Identity',
+        dominantGenres: formatTopGenres(resolvedPeriods.all_time),
+        topArtist: formatTopArtists(resolvedPeriods.all_time),
+        avgBpm: resolvedPeriods.all_time.audioDna.avgBpm,
+        hours: `${resolvedPeriods.all_time.minutesStreamed} mins`,
+        nocturnalShare: Math.max(25, Math.min(95, nightPct)),
+      },
+      {
+        year: '6 MONTHS',
+        phase: 'Half-Year Sonic Rotation',
+        dominantGenres: formatTopGenres(resolvedPeriods['6_months']),
+        topArtist: formatTopArtists(resolvedPeriods['6_months']),
+        avgBpm: resolvedPeriods['6_months'].audioDna.avgBpm,
+        hours: `${resolvedPeriods['6_months'].minutesStreamed} mins`,
+        nocturnalShare: Math.max(25, Math.min(95, nightPct)),
+      },
+      {
+        year: '4 WEEKS',
+        phase: 'Current Heavy Rotation',
+        dominantGenres: formatTopGenres(resolvedPeriods['4_weeks']),
+        topArtist: formatTopArtists(resolvedPeriods['4_weeks']),
+        avgBpm: resolvedPeriods['4_weeks'].audioDna.avgBpm,
+        hours: `${resolvedPeriods['4_weeks'].minutesStreamed} mins`,
+        nocturnalShare: Math.max(25, Math.min(95, nightPct)),
+      },
+      {
+        year: 'LATE NIGHT',
+        phase: 'After-Hours Studio Queue',
+        dominantGenres: formatTopGenres(resolvedPeriods.late_night),
+        topArtist: formatTopArtists(resolvedPeriods.late_night),
+        avgBpm: resolvedPeriods.late_night.audioDna.avgBpm,
+        hours: `${resolvedPeriods.late_night.minutesStreamed} mins`,
+        nocturnalShare: Math.max(50, Math.min(98, nightPct + 12)),
+      },
+    ];
+  }, [liveSpotifyData?.connected, resolvedPeriods, resolvedCircadian]);
 
   // 1. Active Time Period State
   const [activePeriod, setActivePeriod] = useState<TimePeriodId>('4_weeks');
@@ -2278,17 +2381,17 @@ export function MusicUniverseView({
     imageUrl?: string | undefined;
     spotifyUrl?: string | undefined;
   }>(() => {
-    if (spotifyData?.nowPlaying) {
+    if (liveSpotifyData?.nowPlaying) {
       return {
         id: 'spotify-now-playing',
-        title: spotifyData.nowPlaying.title,
-        artist: spotifyData.nowPlaying.artist,
-        album: spotifyData.nowPlaying.album,
+        title: liveSpotifyData.nowPlaying.title,
+        artist: liveSpotifyData.nowPlaying.artist,
+        album: liveSpotifyData.nowPlaying.album,
         bpm: 118,
         musicalKey: 'A Minor',
         baseFreq: 220,
-        imageUrl: spotifyData.nowPlaying.imageUrl,
-        spotifyUrl: spotifyData.nowPlaying.spotifyUrl,
+        imageUrl: liveSpotifyData.nowPlaying.imageUrl,
+        spotifyUrl: liveSpotifyData.nowPlaying.spotifyUrl,
       };
     }
     const first = resolvedPeriods['4_weeks'].topTracks[0]!;
@@ -2750,11 +2853,23 @@ export function MusicUniverseView({
               </span>
               <span className="rounded-full border border-emerald-500/40 bg-emerald-500/10 text-emerald-400 px-3 py-1 font-semibold">
                 {isSpotifyConnected
-                  ? spotifyData?.nowPlaying?.isPlaying
+                  ? liveSpotifyData?.nowPlaying?.isPlaying
                     ? `● SPOTIFY NOW PLAYING`
                     : '● SPOTIFY LIVE SYNC'
                   : '● WEB-AUDIO SYNTH READY'}
               </span>
+              {isSpotifyConnected ? (
+                <button
+                  type="button"
+                  onClick={() => void handleRefreshSpotifyStats()}
+                  disabled={isRefreshingStats}
+                  title="Refresh live Spotify stats"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-surface px-3 py-1 text-ink hover:border-accent hover:text-accent disabled:opacity-50 transition-colors cursor-pointer"
+                >
+                  <RefreshCw className={cn('h-3 w-3', isRefreshingStats && 'animate-spin')} />
+                  <span>{isRefreshingStats ? 'Syncing...' : 'Refresh Stats'}</span>
+                </button>
+              ) : null}
             </div>
           </div>
 
@@ -2877,53 +2992,82 @@ export function MusicUniverseView({
                       {engine === 'spotify'
                         ? unifiedPlayer.isPlaying
                           ? 'Spotify · Streaming'
-                          : 'Spotify · Ready'
+                          : 'Spotify · Connected'
                         : unifiedPlayer.isPlaying
-                          ? 'Full Audio · Streaming'
-                          : 'Full Audio · Ready'}
+                          ? 'YouTube Audio · Streaming'
+                          : 'YouTube Audio · Ready'}
                     </span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     {spotifySdk.status === 'ready' ? (
-                      <div className="inline-flex items-center rounded-full border border-hairline/70 bg-canvas/50 p-0.5 studio-type-mono text-[9px] uppercase">
-                        <button
-                          type="button"
-                          onClick={() => setEngine('youtube')}
-                          className={cn(
-                            'rounded-full px-2 py-0.5 transition-colors cursor-pointer',
-                            engine === 'youtube' ? 'bg-ink text-canvas font-bold' : 'text-ink-muted',
-                          )}
-                        >
-                          YouTube
-                        </button>
+                      <div
+                        className="inline-flex items-center rounded-full border border-hairline/70 bg-canvas/50 p-0.5 studio-type-mono text-[9px] uppercase"
+                        role="group"
+                        aria-label="Audio playback engine"
+                      >
                         <button
                           type="button"
                           onClick={() => setEngine('spotify')}
                           className={cn(
-                            'rounded-full px-2 py-0.5 transition-colors cursor-pointer',
-                            engine === 'spotify' ? 'bg-ink text-canvas font-bold' : 'text-ink-muted',
+                            'rounded-full px-2.5 py-0.5 transition-colors cursor-pointer',
+                            engine === 'spotify' ? 'bg-ink text-canvas font-bold' : 'text-ink-muted hover:text-ink',
                           )}
                         >
                           Spotify
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => setEngine('youtube')}
+                          className={cn(
+                            'rounded-full px-2.5 py-0.5 transition-colors cursor-pointer',
+                            engine === 'youtube' ? 'bg-ink text-canvas font-bold' : 'text-ink-muted hover:text-ink',
+                          )}
+                        >
+                          YouTube
+                        </button>
                       </div>
-                    ) : null}
-                    {unifiedPlayer.currentTrack?.spotifyUrl || activeTrack.spotifyUrl ? (
+                    ) : (
                       <a
-                        href={unifiedPlayer.currentTrack?.spotifyUrl || activeTrack.spotifyUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 studio-type-mono text-[10px] uppercase font-semibold transition-opacity hover:opacity-85"
+                        href={getSpotifyPlayerLoginHref()}
+                        title={
+                          spotifySdk.status === 'premium_required'
+                            ? 'Spotify Premium required — playing via YouTube full audio'
+                            : 'Sign in with Spotify Premium for native Spotify playback'
+                        }
+                        className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 studio-type-mono text-[9px] uppercase font-semibold transition-opacity hover:opacity-85"
                         style={{
                           backgroundColor: deckPalette.tintSoft,
                           border: `1px solid ${deckPalette.border}`,
                           color: deckPalette.primary,
                         }}
                       >
-                        <span>Spotify</span>
+                        <span>
+                          {spotifySdk.status === 'connecting' || spotifySdk.status === 'checking'
+                            ? 'Spotify...'
+                            : 'Spotify Login'}
+                        </span>
+                      </a>
+                    )}
+                    {unifiedPlayer.currentTrack?.spotifyUrl || activeTrack.spotifyUrl ? (
+                      <a
+                        href={unifiedPlayer.currentTrack?.spotifyUrl || activeTrack.spotifyUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        title="Open track on Spotify"
+                        aria-label="Open track on Spotify"
+                        className="flex h-7 w-7 items-center justify-center rounded-full border border-hairline/70 bg-canvas/50 text-ink-muted hover:text-ink transition-colors"
+                      >
                         <ExternalLink className="h-3 w-3" />
                       </a>
                     ) : null}
+                    <a
+                      href="/profile"
+                      title="Open your Spotify / YouTube Profile"
+                      aria-label="Open your Spotify or YouTube profile"
+                      className="inline-flex items-center rounded-full border border-hairline/70 bg-canvas/50 px-2.5 py-1 studio-type-mono text-[9px] uppercase text-ink-muted hover:text-ink transition-colors"
+                    >
+                      Profile
+                    </a>
                   </div>
                 </div>
 
@@ -2954,9 +3098,32 @@ export function MusicUniverseView({
                     );
                   }}
                 />
+
+                {spotifySdk.errorMessage &&
+                (spotifySdk.status === 'error' || spotifySdk.status === 'premium_required') ? (
+                  <p className="relative z-1 mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-300 leading-relaxed">
+                    {spotifySdk.errorMessage}
+                  </p>
+                ) : null}
               </div>
             </GridCell>
           </EditorialGrid>
+
+          {/* Hybrid Track Search Bar (Spotify Search when logged in · YouTube Search for guests) */}
+          <MusicSearchBar
+            palette={deckPalette}
+            onSelectTrack={(picked) => {
+              setActiveTrack((prev) => ({
+                ...prev,
+                id: picked.id,
+                title: picked.title,
+                artist: picked.artist,
+                album: picked.album,
+                imageUrl: picked.imageUrl,
+                spotifyUrl: picked.spotifyUrl,
+              }));
+            }}
+          />
 
           {/* 4-Card Period KPI Summary Bar */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -3437,8 +3604,8 @@ export function MusicUniverseView({
                       </div>
                     </div>
 
-                    <div className="studio-type-mono text-xs text-ink font-bold w-20 text-right">
-                      {track.plays} plays
+                    <div className="studio-type-mono text-xs text-ink font-bold w-24 text-right">
+                      {isSpotifyConnected ? `Pop ${track.plays}/100` : `${track.plays} plays`}
                     </div>
 
                     <div className="studio-type-mono text-xs text-ink-muted w-12 text-right">
@@ -3778,38 +3945,40 @@ export function MusicUniverseView({
           <div className="space-y-2">
             <Eyebrow withRule>07 / Your Music Taste Over Different Periods</Eyebrow>
             <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-ink tracking-tight">
-              Temporal Taste Evolution (2023 → 2026) &amp; 24-Hour Circadian Curve
+              {isSpotifyConnected
+                ? 'Live Horizon Evolution & 24-Hour Circadian Curve'
+                : 'Temporal Taste Evolution (2023 → 2026) & 24-Hour Circadian Curve'}
             </h2>
           </div>
 
-          {/* 4-Year Evolution Timeline Cards */}
+          {/* 4-Horizon Evolution Timeline Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {TEMPORAL_ERAS.map((era) => (
+            {resolvedTemporalEras.map((era) => (
               <div
                 key={era.year}
                 className="rounded-3xl border border-hairline bg-surface p-5 space-y-3 flex flex-col justify-between"
               >
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="font-display text-3xl font-black text-accent">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-display text-2xl sm:text-3xl font-black text-accent">
                       {era.year}
                     </span>
-                    <span className="rounded-full border border-hairline bg-canvas px-2.5 py-0.5 studio-type-mono text-[10px] text-ink">
+                    <span className="rounded-full border border-hairline bg-canvas px-2.5 py-0.5 studio-type-mono text-[10px] text-ink shrink-0">
                       {era.avgBpm} BPM AVG
                     </span>
                   </div>
                   <h3 className="font-display text-base font-bold text-ink">
                     {era.phase}
                   </h3>
-                  <p className="text-xs text-ink-muted">
+                  <p className="text-xs text-ink-muted line-clamp-2">
                     {era.dominantGenres}
                   </p>
                 </div>
 
                 <div className="pt-3 border-t border-hairline/60 space-y-2">
-                  <div className="flex justify-between studio-type-mono text-[10px]">
-                    <span className="text-ink-muted">ERA ANCHOR</span>
-                    <span className="text-ink font-bold">{era.topArtist}</span>
+                  <div className="flex justify-between gap-2 studio-type-mono text-[10px]">
+                    <span className="text-ink-muted shrink-0">ERA ANCHOR</span>
+                    <span className="text-ink font-bold truncate text-right">{era.topArtist}</span>
                   </div>
                   <div className="flex justify-between studio-type-mono text-[10px]">
                     <span className="text-ink-muted">NOCTURNAL RATIO</span>
@@ -3830,11 +3999,13 @@ export function MusicUniverseView({
                   CIRCADIAN TELEMETRY // 24-HOUR IST DISTRIBUTION
                 </div>
                 <h3 className="font-display text-xl font-bold text-ink">
-                  When the Music Plays: Peak Engineering Flow at 22:00 – 03:00 IST
+                  When the Music Plays: Peak Flow at {snapshot.peakWindow}
                 </h3>
               </div>
               <span className="studio-type-mono text-[10px] uppercase text-emerald-400 font-semibold">
-                ● 64% OF STREAMS OCCUR DURING LATE-NIGHT CODING SESSIONS
+                {isSpotifyConnected
+                  ? '● DERIVED FROM RECENT SPOTIFY PLAY TIMESTAMPS'
+                  : '● 64% OF STREAMS OCCUR DURING LATE-NIGHT CODING SESSIONS'}
               </span>
             </div>
 
