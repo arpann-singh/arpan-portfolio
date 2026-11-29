@@ -185,11 +185,11 @@ export function MusicSearchBar({
             onChange={(e) => setQuery(e.target.value)}
             placeholder={
               isSpotifyMode
-                ? 'Search Spotify tracks to stream full songs...'
-                : 'Search YouTube songs to play full audio...'
+                ? 'Search Spotify tracks...'
+                : 'Search YouTube songs...'
             }
             aria-label={isSpotifyMode ? 'Search Spotify tracks' : 'Search YouTube songs'}
-            className="w-full rounded-2xl border border-hairline/80 bg-canvas/75 pl-10 pr-9 py-2.5 text-sm text-ink placeholder:text-ink-muted/75 focus:outline-none transition-colors"
+            className="w-full rounded-2xl border border-hairline/80 bg-canvas/75 pl-10 pr-24 sm:pr-9 py-3 sm:py-2.5 text-sm text-ink placeholder:text-ink-muted/75 focus:outline-none transition-colors"
             style={{
               borderColor: query.trim() ? palette.border : undefined,
             }}
@@ -204,15 +204,28 @@ export function MusicSearchBar({
                 setSearchError(null);
               }}
               aria-label="Clear search"
-              className="absolute right-2.5 flex h-6 w-6 items-center justify-center rounded-full text-ink-muted hover:text-ink hover:bg-ink/10 cursor-pointer transition-colors"
+              className="absolute right-20 sm:right-2.5 flex h-7 w-7 items-center justify-center rounded-full text-ink-muted hover:text-ink hover:bg-ink/10 cursor-pointer transition-colors"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           ) : null}
+
+          {/* Mobile-only compact inline engine badge inside input */}
+          <span
+            className="sm:hidden pointer-events-none absolute right-2.5 inline-flex items-center gap-1 rounded-full px-2.5 py-1 studio-type-mono text-[9px] uppercase font-semibold"
+            style={{
+              backgroundColor: palette.tintSoft,
+              border: `1px solid ${palette.border}`,
+              color: palette.primary,
+            }}
+          >
+            {isSearching ? <Loader2 className="h-2.5 w-2.5 animate-spin" /> : null}
+            <span>{isSpotifyMode ? 'Spotify' : 'YouTube'}</span>
+          </span>
         </div>
 
         <span
-          className="shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 studio-type-mono text-[10px] uppercase font-semibold"
+          className="hidden sm:inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 studio-type-mono text-[10px] uppercase font-semibold"
           style={{
             backgroundColor: palette.tintSoft,
             border: `1px solid ${palette.border}`,

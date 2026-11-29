@@ -10,7 +10,9 @@ import React, {
   useState,
 } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import {
+  ChevronUp,
   Disc3,
   Pause,
   Play,
@@ -319,6 +321,7 @@ export function useGlobalMusicPlayer(): GlobalMusicPlayerContextValue {
 /* -------------------------------------------------------------------------- */
 
 export function GlobalMusicMiniPlayer() {
+  const pathname = usePathname() ?? '/';
   const {
     isMiniPlayerOpen,
     setMiniPlayerOpen,
@@ -327,18 +330,161 @@ export function GlobalMusicMiniPlayer() {
     unifiedPlayer,
     playTrack,
   } = useGlobalMusicPlayer();
+  const [compactDismissed, setCompactDismissed] = useState(false);
 
-  if (!isMiniPlayerOpen) return null;
+  const currentTrackId = unifiedPlayer.currentTrack?.id;
+  useEffect(() => {
+    if (currentTrackId || unifiedPlayer.isPlaying) {
+      setCompactDismissed(false);
+    }
+  }, [currentTrackId, unifiedPlayer.isPlaying]);
+
+  const hasActivePlayback = Boolean(
+    unifiedPlayer.currentTrack || unifiedPlayer.isPlaying || unifiedPlayer.isLoading,
+  );
+  const showMobileCompactPill =
+    !isMiniPlayerOpen &&
+    hasActivePlayback &&
+    !compactDismissed &&
+    !pathname.startsWith('/music');
+
+  if (!isMiniPlayerOpen && !showMobileCompactPill) return null;
 
   const activeTrack = unifiedPlayer.currentTrack ?? selectedTrack;
   const duration = unifiedPlayer.durationMs || 0;
   const position = Math.min(unifiedPlayer.positionMs, duration || unifiedPlayer.positionMs);
   const progressPct = duration > 0 ? Math.min(100, (position / duration) * 100) : 0;
 
+  // Option 2: Slim 1-row Auto-Docked Now-Playing Pill on mobile across other pages
+  if (showMobileCompactPill) {
+    return (
+      <aside
+        aria-label="Now playing mini bar"
+        className="sm:hidden fixed bottom-[calc(4.85rem+env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-40 w-[min(420px,calc(100vw-1.5rem))] overflow-hidden rounded-full bg-surface/90 backdrop-blur-2xl transition-all duration-500"
+        style={{
+          border: `1px solid ${albumPalette.border}`,
+          boxShadow: `0 16px 40px -12px rgba(0, 0, 0, 0.5), 0 0 28px -12px ${albumPalette.glow}`,
+        }}
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            backgroundImage: `radial-gradient(circle at 12% 50%, ${albumPalette.tintSoft}, transparent 60%)`,
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-0 left-0 right-0 h-[2px] bg-ink/10"
+        >
+          <div
+            className="h-full transition-[width] duration-200"
+            style={{
+              width: `${progressPct}%`,
+              backgroundImage: `linear-gradient(90deg, ${albumPalette.primary}, ${albumPalette.secondary})`,
+            }}
+          />
+        </div>
+
+        <div className="relative z-1 flex items-center justify-between gap-2 px-2.5 py-1.5">
+          <button
+            type="button"
+            onClick={() => setMiniPlayerOpen(true)}
+            aria-label="Expand full mini-player"
+            className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
+          >
+            <span
+              className="relative h-9 w-9 shrink-0 rounded-full overflow-hidden bg-zinc-950 anim-vinyl-spin"
+              style={{
+                animationPlayState: unifiedPlayer.isPlaying ? 'running' : 'paused',
+                border: `1px solid ${albumPalette.border}`,
+              }}
+            >
+              {activeTrack?.imageUrl ? (
+                <img
+                  src={activeTrack.imageUrl}
+                  alt={activeTrack.album}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <span className="flex h-full w-full items-center justify-center text-ink-muted">
+                  <Disc3 className="h-4 w-4" />
+                </span>
+              )}
+              <span className="absolute inset-0 m-auto h-2 w-2 rounded-full bg-zinc-950/90 ring-1 ring-white/25" />
+            </span>
+
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center gap-1.5">
+                <AdaptiveEqualizerBars
+                  isPlaying={unifiedPlayer.isPlaying}
+                  palette={albumPalette}
+                  bars={3}
+                  heightClass="h-2.5"
+                />
+                <span className="font-display text-xs font-bold text-ink truncate">
+                  {activeTrack?.title ?? 'Now Playing'}
+                </span>
+              </span>
+              <span className="block text-[11px] text-ink-muted truncate">
+                {unifiedPlayer.isLoading
+                  ? 'Loading audio...'
+                  : activeTrack?.artist ?? 'Tap to expand'}
+              </span>
+            </span>
+          </button>
+
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                if (unifiedPlayer.currentTrack) {
+                  void unifiedPlayer.togglePlay();
+                } else if (selectedTrack) {
+                  void playTrack(selectedTrack, [selectedTrack], false);
+                }
+              }}
+              aria-label={unifiedPlayer.isPlaying ? 'Pause' : 'Play'}
+              className="flex h-9 w-9 items-center justify-center rounded-full cursor-pointer transition-transform active:scale-95"
+              style={{
+                backgroundImage: `linear-gradient(135deg, ${albumPalette.primary}, ${albumPalette.secondary})`,
+                color: albumPalette.onPrimary,
+              }}
+            >
+              {unifiedPlayer.isLoading ? (
+                <span className="h-3.5 w-3.5 rounded-full border-2 border-current border-t-transparent animate-spin" />
+              ) : unifiedPlayer.isPlaying ? (
+                <Pause className="h-3.5 w-3.5 fill-current" />
+              ) : (
+                <Play className="h-3.5 w-3.5 translate-x-0.5 fill-current" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setMiniPlayerOpen(true)}
+              aria-label="Expand mini-player controls"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:text-ink cursor-pointer"
+            >
+              <ChevronUp className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setCompactDismissed(true)}
+              aria-label="Dismiss now playing pill"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-ink-muted/70 hover:text-ink cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      </aside>
+    );
+  }
+
   return (
     <aside
       aria-label="Global music mini-player"
-      className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] sm:bottom-24 md:bottom-28 left-1/2 -translate-x-1/2 z-40 w-[min(680px,calc(100vw-1.5rem))] overflow-hidden rounded-3xl sm:rounded-full bg-surface/85 backdrop-blur-2xl transition-all duration-700"
+      className="fixed bottom-[calc(4.85rem+env(safe-area-inset-bottom,0px))] sm:bottom-24 md:bottom-28 left-1/2 -translate-x-1/2 z-40 w-[min(680px,calc(100vw-1.5rem))] overflow-hidden rounded-3xl sm:rounded-full bg-surface/85 backdrop-blur-2xl transition-all duration-700"
       style={{
         border: `1px solid ${albumPalette.border}`,
         boxShadow: `0 22px 54px -16px rgba(0, 0, 0, 0.55), 0 0 36px -14px ${albumPalette.glow}`,
@@ -375,54 +521,148 @@ export function GlobalMusicMiniPlayer() {
         />
       </div>
 
-      <div className="relative z-1 flex items-center justify-between gap-3 px-3.5 py-2.5 sm:px-4">
-        {/* Left: Cover Art + Title & Artist */}
-        <div className="flex items-center gap-3 min-w-0 flex-1">
-          <Link
-            href="/music"
-            title="Open Music Universe"
-            className="relative h-10 w-10 shrink-0 rounded-full overflow-hidden bg-zinc-950 anim-vinyl-spin"
-            style={{
-              animationPlayState: unifiedPlayer.isPlaying ? 'running' : 'paused',
-              border: `1px solid ${albumPalette.border}`,
-            }}
-          >
-            {activeTrack?.imageUrl ? (
-              <img
-                src={activeTrack.imageUrl}
-                alt={activeTrack.album}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center text-ink-muted">
-                <Disc3 className="h-4 w-4" />
-              </div>
-            )}
-            <span className="absolute inset-0 m-auto h-2.5 w-2.5 rounded-full bg-zinc-950/90 ring-1 ring-white/25" />
-          </Link>
+      <div className="relative z-1 flex flex-col gap-2.5 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-4 sm:py-2.5">
+        {/* Top Row (Mobile) / Left+Right Wrapper */}
+        <div className="flex items-center justify-between gap-2.5 min-w-0 sm:flex-1">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <Link
+              href="/music"
+              title="Open Music Universe"
+              className="relative h-10 w-10 shrink-0 rounded-full overflow-hidden bg-zinc-950 anim-vinyl-spin"
+              style={{
+                animationPlayState: unifiedPlayer.isPlaying ? 'running' : 'paused',
+                border: `1px solid ${albumPalette.border}`,
+              }}
+            >
+              {activeTrack?.imageUrl ? (
+                <img
+                  src={activeTrack.imageUrl}
+                  alt={activeTrack.album}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center text-ink-muted">
+                  <Disc3 className="h-4 w-4" />
+                </div>
+              )}
+              <span className="absolute inset-0 m-auto h-2.5 w-2.5 rounded-full bg-zinc-950/90 ring-1 ring-white/25" />
+            </Link>
 
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <AdaptiveEqualizerBars
-                isPlaying={unifiedPlayer.isPlaying}
-                palette={albumPalette}
-                bars={3}
-                heightClass="h-3"
-              />
-              <span className="font-display text-sm font-bold text-ink truncate">
-                {activeTrack?.title ?? 'Ready to Play'}
-              </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <AdaptiveEqualizerBars
+                  isPlaying={unifiedPlayer.isPlaying}
+                  palette={albumPalette}
+                  bars={3}
+                  heightClass="h-3"
+                />
+                <span className="font-display text-sm font-bold text-ink truncate">
+                  {activeTrack?.title ?? 'Ready to Play'}
+                </span>
+              </div>
+              <p className="text-xs text-ink-muted truncate">
+                {unifiedPlayer.isLoading
+                  ? 'Loading full audio...'
+                  : activeTrack?.artist ?? 'Open /music to pick a track'}
+              </p>
             </div>
-            <p className="text-xs text-ink-muted truncate">
-              {unifiedPlayer.isLoading
-                ? 'Loading full audio...'
-                : activeTrack?.artist ?? 'Open /music to pick a track'}
-            </p>
+          </div>
+
+          {/* Mobile-only top-right Source Switcher & Close */}
+          <div className="flex items-center gap-1 shrink-0 sm:hidden">
+            {unifiedPlayer.cycleAudioSource && (unifiedPlayer.sourceCount ?? 0) > 1 ? (
+              <button
+                type="button"
+                onClick={() => unifiedPlayer.cycleAudioSource?.()}
+                aria-label="Switch audio source"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:text-ink hover:bg-ink/8 cursor-pointer transition-colors"
+              >
+                <RefreshCw
+                  className="h-3.5 w-3.5"
+                  style={{ color: albumPalette.primary }}
+                />
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => setMiniPlayerOpen(false)}
+              aria-label="Hide mini-player"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:text-ink hover:bg-ink/8 cursor-pointer transition-colors"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
         </div>
 
-        {/* Center: Minimal Transport */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        {/* Mobile-only Interactive Seek + Transport Row */}
+        <div className="flex items-center gap-2.5 sm:hidden">
+          <span className="studio-type-mono text-[10px] tabular-nums text-ink-muted shrink-0">
+            {formatMs(position)}
+          </span>
+          <div className="flex-1 min-w-0">
+            <AdaptiveRangeSlider
+              value={position}
+              max={duration || 100}
+              step={500}
+              disabled={!unifiedPlayer.currentTrack || duration === 0}
+              palette={albumPalette}
+              ariaLabel="Seek track position"
+              compact
+              onChange={(next) => void unifiedPlayer.seek(next)}
+            />
+          </div>
+          <span className="studio-type-mono text-[10px] tabular-nums text-ink-muted shrink-0">
+            {duration > 0 ? formatMs(duration) : '--:--'}
+          </span>
+          <div className="flex items-center gap-1 shrink-0 pl-1">
+            <button
+              type="button"
+              onClick={() => void unifiedPlayer.previousTrack()}
+              disabled={!unifiedPlayer.canSkipPrevious}
+              aria-label="Previous track"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:text-ink hover:bg-ink/8 disabled:opacity-30 cursor-pointer transition-colors"
+            >
+              <SkipBack className="h-3.5 w-3.5 fill-current" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (unifiedPlayer.currentTrack) {
+                  void unifiedPlayer.togglePlay();
+                } else if (selectedTrack) {
+                  void playTrack(selectedTrack, [selectedTrack], true);
+                }
+              }}
+              aria-label={unifiedPlayer.isPlaying ? 'Pause' : 'Play full track'}
+              className="flex h-9 w-9 items-center justify-center rounded-full cursor-pointer transition-transform active:scale-95"
+              style={{
+                backgroundImage: `linear-gradient(135deg, ${albumPalette.primary}, ${albumPalette.secondary})`,
+                color: albumPalette.onPrimary,
+                boxShadow: `0 6px 20px -4px ${albumPalette.glow}`,
+              }}
+            >
+              {unifiedPlayer.isLoading ? (
+                <span className="h-3.5 w-3.5 rounded-full border-2 border-current border-t-transparent animate-spin" />
+              ) : unifiedPlayer.isPlaying ? (
+                <Pause className="h-4 w-4 fill-current" />
+              ) : (
+                <Play className="h-4 w-4 translate-x-0.5 fill-current" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => void unifiedPlayer.nextTrack()}
+              disabled={!unifiedPlayer.canSkipNext}
+              aria-label="Next track"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:text-ink hover:bg-ink/8 disabled:opacity-30 cursor-pointer transition-colors"
+            >
+              <SkipForward className="h-3.5 w-3.5 fill-current" />
+            </button>
+          </div>
+        </div>
+
+        {/* Desktop Transport + Volume + Close (sm+ untouched) */}
+        <div className="hidden sm:flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={() => void unifiedPlayer.previousTrack()}
@@ -468,9 +708,8 @@ export function GlobalMusicMiniPlayer() {
           </button>
         </div>
 
-        {/* Right: Time + Volume + Close */}
-        <div className="flex items-center gap-2.5 shrink-0">
-          <span className="hidden sm:inline studio-type-mono text-[10px] tabular-nums text-ink-muted">
+        <div className="hidden sm:flex items-center gap-2.5 shrink-0">
+          <span className="studio-type-mono text-[10px] tabular-nums text-ink-muted">
             {formatMs(position)} / {duration > 0 ? formatMs(duration) : '--:--'}
           </span>
           <div className="hidden md:flex items-center gap-1.5">

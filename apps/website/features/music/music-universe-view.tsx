@@ -2910,7 +2910,7 @@ export function MusicUniverseView({
                 <div
                   role="tablist"
                   aria-label="Listening time period selector"
-                  className="inline-flex flex-wrap items-center gap-1.5 rounded-2xl border border-hairline bg-surface p-1.5"
+                  className="flex flex-nowrap overflow-x-auto no-scrollbar max-w-full sm:inline-flex sm:flex-wrap items-center gap-1.5 rounded-2xl border border-hairline bg-surface p-1.5 [&>*]:shrink-0"
                 >
                   {(Object.values(resolvedPeriods) as PeriodSnapshot[]).map((p) => {
                     const selected = p.id === activePeriod;
@@ -3185,7 +3185,7 @@ export function MusicUniverseView({
       {/* ================================================================== */}
       {/* 01 / YOUR LISTENING PERSONALITY & AUDIO DNA                        */}
       {/* ================================================================== */}
-      <section className="py-16 md:py-20 border-b border-hairline/70">
+      <section className="py-10 sm:py-16 md:py-20 border-b border-hairline/70">
         <Container className="space-y-10">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div className="space-y-2">
@@ -3371,7 +3371,7 @@ export function MusicUniverseView({
       {/* ================================================================== */}
       {/* 02 / YOUR TOP 10 ARTISTS                                           */}
       {/* ================================================================== */}
-      <section className="py-16 md:py-20 border-b border-hairline/70">
+      <section className="py-10 sm:py-16 md:py-20 border-b border-hairline/70">
         <Container className="space-y-8">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="space-y-2">
@@ -3510,7 +3510,7 @@ export function MusicUniverseView({
       {/* ================================================================== */}
       {/* 03 / YOUR TOP 10 TRACKS                                            */}
       {/* ================================================================== */}
-      <section className="py-16 md:py-20 border-b border-hairline/70">
+      <section className="py-10 sm:py-16 md:py-20 border-b border-hairline/70">
         <Container className="space-y-8">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="space-y-2">
@@ -3635,7 +3635,7 @@ export function MusicUniverseView({
       {/* ================================================================== */}
       {/* 04 / YOUR MOST-PLAYED ALBUMS (VINYL GATEFOLD SHOWCASE)             */}
       {/* ================================================================== */}
-      <section className="py-16 md:py-20 border-b border-hairline/70">
+      <section className="py-10 sm:py-16 md:py-20 border-b border-hairline/70">
         <Container className="space-y-8">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="space-y-2">
@@ -3783,7 +3783,7 @@ export function MusicUniverseView({
       {/* ================================================================== */}
       {/* 05 / YOUR FAVOURITE GENRES & RECENTLY PLAYED SONGS                 */}
       {/* ================================================================== */}
-      <section className="py-16 md:py-20 border-b border-hairline/70">
+      <section className="py-10 sm:py-16 md:py-20 border-b border-hairline/70">
         <Container>
           <EditorialGrid className="gap-y-12 items-start">
             {/* Left: Your Favourite Genres */}
@@ -3940,7 +3940,7 @@ export function MusicUniverseView({
       {/* ================================================================== */}
       {/* 07 / YOUR MUSIC TASTE OVER DIFFERENT PERIODS & CIRCADIAN CURVE     */}
       {/* ================================================================== */}
-      <section className="py-16 md:py-20 border-b border-hairline/70">
+      <section className="py-10 sm:py-16 md:py-20 border-b border-hairline/70">
         <Container className="space-y-10">
           <div className="space-y-2">
             <Eyebrow withRule>07 / Your Music Taste Over Different Periods</Eyebrow>

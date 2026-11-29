@@ -695,16 +695,16 @@ export function SpotifyFullPlayerDeck({
   const hasAltSources = Boolean(controller.cycleAudioSource && (controller.sourceCount ?? 0) > 1);
 
   return (
-    <div className="relative pt-5 space-y-6">
-      {/* Album Art + Clean Editorial Track Info */}
-      <div className="relative z-1 flex items-center gap-5">
+    <div className="relative pt-4 sm:pt-5 space-y-5 sm:space-y-6">
+      {/* Album Art + Clean Editorial Track Info (Centered Stage on Mobile, Side-by-Side on sm+) */}
+      <div className="relative z-1 flex flex-col items-center text-center gap-4 sm:flex-row sm:items-center sm:text-left sm:gap-5">
         <div
           className={cn(
-            'relative h-24 w-24 sm:h-26 sm:w-26 shrink-0 rounded-2xl overflow-hidden bg-zinc-950 transition-all duration-700',
+            'relative h-44 w-44 sm:h-26 sm:w-26 shrink-0 rounded-3xl sm:rounded-2xl overflow-hidden bg-zinc-950 transition-all duration-700',
             controller.isPlaying ? 'scale-[1.03]' : 'scale-100',
           )}
           style={{
-            boxShadow: `0 18px 40px -12px ${palette.glow}`,
+            boxShadow: `0 22px 48px -12px ${palette.glow}`,
             border: `1px solid ${palette.border}`,
           }}
         >
@@ -716,17 +716,17 @@ export function SpotifyFullPlayerDeck({
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-ink-muted">
-              <Disc3 className="h-8 w-8" />
+              <Disc3 className="h-10 w-10 sm:h-8 sm:w-8" />
             </div>
           )}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-inset ring-white/15"
+            className="pointer-events-none absolute inset-0 rounded-3xl sm:rounded-2xl ring-1 ring-inset ring-white/15"
           />
         </div>
 
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <div className="flex items-center gap-2">
+        <div className="min-w-0 w-full sm:flex-1 space-y-1 sm:space-y-1.5">
+          <div className="flex items-center justify-center sm:justify-start gap-2">
             <AdaptiveEqualizerBars
               isPlaying={controller.isPlaying}
               palette={palette}
@@ -744,7 +744,7 @@ export function SpotifyFullPlayerDeck({
                   : displayTrack.album || 'Ready to Play'}
             </span>
           </div>
-          <h2 className="font-display text-2xl sm:text-[26px] font-bold tracking-tight text-ink leading-tight truncate">
+          <h2 className="font-display text-xl sm:text-[26px] font-extrabold sm:font-bold tracking-tight text-ink leading-tight truncate">
             {displayTrack.title}
           </h2>
           <p className="studio-type-small text-ink-muted truncate">{displayTrack.artist}</p>
@@ -767,17 +767,17 @@ export function SpotifyFullPlayerDeck({
         </div>
       </div>
 
-      {/* Calm, Minimal Transport + Volume Row */}
-      <div className="relative z-1 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+      {/* Thumb-First Transport Row (Centered on Mobile; Transport + Volume on sm+) */}
+      <div className="relative z-1 flex flex-col items-center gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="flex items-center justify-center gap-4 sm:gap-2">
           <button
             type="button"
             onClick={() => void controller.previousTrack()}
             disabled={!canPrev}
             aria-label="Previous track"
-            className="flex h-10 w-10 items-center justify-center rounded-full text-ink-muted hover:text-ink hover:bg-ink/8 disabled:opacity-30 cursor-pointer transition-colors"
+            className="flex h-11 w-11 sm:h-10 sm:w-10 items-center justify-center rounded-full text-ink-muted hover:text-ink hover:bg-ink/8 disabled:opacity-30 cursor-pointer transition-colors"
           >
-            <SkipBack className="h-4 w-4 fill-current" />
+            <SkipBack className="h-5 w-5 sm:h-4 sm:w-4 fill-current" />
           </button>
 
           <button
@@ -790,19 +790,19 @@ export function SpotifyFullPlayerDeck({
               }
             }}
             aria-label={controller.isPlaying ? 'Pause track' : 'Play full track'}
-            className="flex h-12 w-12 items-center justify-center rounded-full cursor-pointer transition-all duration-300 hover:scale-105 active:scale-95"
+            className="flex h-14 w-14 sm:h-12 sm:w-12 items-center justify-center rounded-full cursor-pointer transition-all duration-300 hover:scale-105 active:scale-95"
             style={{
               backgroundImage: `linear-gradient(135deg, ${palette.primary}, ${palette.secondary})`,
               color: palette.onPrimary,
-              boxShadow: `0 10px 28px -6px ${palette.glow}`,
+              boxShadow: `0 12px 32px -6px ${palette.glow}`,
             }}
           >
             {controller.isLoading ? (
-              <span className="h-4 w-4 rounded-full border-2 border-current border-t-transparent animate-spin" />
+              <span className="h-5 w-5 sm:h-4 sm:w-4 rounded-full border-2 border-current border-t-transparent animate-spin" />
             ) : controller.isPlaying ? (
-              <Pause className="h-5 w-5 fill-current" />
+              <Pause className="h-6 w-6 sm:h-5 sm:w-5 fill-current" />
             ) : (
-              <Play className="h-5 w-5 translate-x-0.5 fill-current" />
+              <Play className="h-6 w-6 sm:h-5 sm:w-5 translate-x-0.5 fill-current" />
             )}
           </button>
 
@@ -811,75 +811,81 @@ export function SpotifyFullPlayerDeck({
             onClick={() => void controller.nextTrack()}
             disabled={!canNext}
             aria-label="Next track"
-            className="flex h-10 w-10 items-center justify-center rounded-full text-ink-muted hover:text-ink hover:bg-ink/8 disabled:opacity-30 cursor-pointer transition-colors"
+            className="flex h-11 w-11 sm:h-10 sm:w-10 items-center justify-center rounded-full text-ink-muted hover:text-ink hover:bg-ink/8 disabled:opacity-30 cursor-pointer transition-colors"
           >
-            <SkipForward className="h-4 w-4 fill-current" />
+            <SkipForward className="h-5 w-5 sm:h-4 sm:w-4 fill-current" />
           </button>
         </div>
 
-        {/* Quiet Volume, Switch Audio Source & Optional Disconnect */}
-        <div className="flex items-center gap-2">
-          {hasAltSources ? (
-            <button
-              type="button"
-              onClick={() => controller.cycleAudioSource?.()}
-              title={
-                controller.activeSourceLabel
-                  ? `Switch audio source (${(controller.sourceIndex ?? 0) + 1}/${controller.sourceCount}) · Playing: ${controller.activeSourceLabel}`
-                  : 'Switch audio source'
-              }
-              aria-label="Switch audio source"
-              className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 studio-type-mono text-[9px] uppercase text-ink-muted hover:text-ink transition-colors cursor-pointer"
-              style={{
-                backgroundColor: palette.tintSoft,
-                border: `1px solid ${palette.border}`,
-              }}
-            >
-              <RefreshCw
-                className={cn('h-3 w-3', controller.isLoading && 'animate-spin')}
-                style={{ color: palette.primary }}
-              />
-              <span>
-                Audio {(controller.sourceIndex ?? 0) + 1}/{controller.sourceCount}
-              </span>
-            </button>
-          ) : null}
+        {/* Quiet Volume (Desktop sm+ only), Switch Audio Source & Optional Disconnect */}
+        {(hasAltSources || controller.disconnect) || true ? (
+          <div className="flex items-center justify-center gap-2">
+            {hasAltSources ? (
+              <button
+                type="button"
+                onClick={() => controller.cycleAudioSource?.()}
+                title={
+                  controller.activeSourceLabel
+                    ? `Switch audio source (${(controller.sourceIndex ?? 0) + 1}/${controller.sourceCount}) · Playing: ${controller.activeSourceLabel}`
+                    : 'Switch audio source'
+                }
+                aria-label="Switch audio source"
+                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 sm:px-2.5 sm:py-1 studio-type-mono text-[10px] sm:text-[9px] uppercase text-ink-muted hover:text-ink transition-colors cursor-pointer"
+                style={{
+                  backgroundColor: palette.tintSoft,
+                  border: `1px solid ${palette.border}`,
+                }}
+              >
+                <RefreshCw
+                  className={cn('h-3 w-3', controller.isLoading && 'animate-spin')}
+                  style={{ color: palette.primary }}
+                />
+                <span>
+                  Audio {(controller.sourceIndex ?? 0) + 1}/{controller.sourceCount}
+                </span>
+              </button>
+            ) : null}
 
-          <button
-            type="button"
-            onClick={() => void controller.toggleMute()}
-            aria-label={controller.isMuted ? 'Unmute' : 'Mute'}
-            className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:text-ink cursor-pointer transition-colors"
-          >
-            {controller.isMuted || controller.volume === 0 ? (
-              <VolumeX className="h-4 w-4" />
-            ) : (
-              <Volume2 className="h-4 w-4" style={{ color: palette.primary }} />
-            )}
-          </button>
-          <div className="w-20">
-            <AdaptiveRangeSlider
-              value={controller.isMuted ? 0 : controller.volume}
-              max={1}
-              step={0.05}
-              palette={palette}
-              ariaLabel="Player volume"
-              compact
-              onChange={(next) => void controller.setVolume(next)}
-            />
+            <div className="hidden sm:flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void controller.toggleMute()}
+                aria-label={controller.isMuted ? 'Unmute' : 'Mute'}
+                className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:text-ink cursor-pointer transition-colors"
+              >
+                {controller.isMuted || controller.volume === 0 ? (
+                  <VolumeX className="h-4 w-4" />
+                ) : (
+                  <Volume2 className="h-4 w-4" style={{ color: palette.primary }} />
+                )}
+              </button>
+              <div className="w-20">
+                <AdaptiveRangeSlider
+                  value={controller.isMuted ? 0 : controller.volume}
+                  max={1}
+                  step={0.05}
+                  palette={palette}
+                  ariaLabel="Player volume"
+                  compact
+                  onChange={(next) => void controller.setVolume(next)}
+                />
+              </div>
+            </div>
+
+            {controller.disconnect ? (
+              <button
+                type="button"
+                onClick={() => void controller.disconnect?.()}
+                title="Disconnect Spotify Full Player"
+                aria-label="Disconnect Spotify Full Player"
+                className="inline-flex sm:flex h-8 sm:w-8 items-center justify-center gap-1.5 rounded-full px-2.5 sm:px-0 border border-hairline/70 sm:border-transparent text-ink-muted/80 hover:text-ink cursor-pointer transition-colors"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span className="sm:hidden studio-type-mono text-[9px] uppercase">Sign Out</span>
+              </button>
+            ) : null}
           </div>
-          {controller.disconnect ? (
-            <button
-              type="button"
-              onClick={() => void controller.disconnect?.()}
-              title="Disconnect Spotify Full Player"
-              aria-label="Disconnect Spotify Full Player"
-              className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted/70 hover:text-ink cursor-pointer transition-colors"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-            </button>
-          ) : null}
-        </div>
+        ) : null}
       </div>
 
       {controller.errorMessage ? (

@@ -68,6 +68,8 @@
     font-size: var(--studio-text-body);
     line-height: var(--studio-text-body-lh);
     overflow-x: clip;
+    overscroll-behavior-x: none;
+    -webkit-tap-highlight-color: transparent;
   }
 
   ::selection {
@@ -504,5 +506,15 @@
     animation: none !important;
   }
 }
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 
 

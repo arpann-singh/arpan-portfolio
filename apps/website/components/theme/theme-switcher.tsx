@@ -43,7 +43,7 @@ export function ThemeSwitcher({ variant = 'segmented', className }: ThemeSwitche
         aria-label={`Current theme: ${currentOption.label}. Click to switch theme`}
         onClick={() => setPreference(nextTheme[preference])}
         className={cn(
-          'inline-flex h-7.5 w-7.5 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-hairline/80 bg-surface text-ink-muted hover:text-ink hover:bg-surface-elevated transition-all cursor-pointer',
+          'inline-flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-hairline/80 bg-surface text-ink-muted hover:text-ink hover:bg-surface-elevated transition-all cursor-pointer',
           className,
         )}
       >

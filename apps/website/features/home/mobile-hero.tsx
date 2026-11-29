@@ -28,21 +28,22 @@ const MOBILE_DISCIPLINES = [
 export function MobileHero({ hero, profile }: MobileHeroProps) {
   const creatorName = profile.displayName?.trim() || 'ARPANN SINGH';
   const creatorRole = profile.roleTitle || 'Art Director · Creative Technologist';
-  const shortLocation = profile.location?.split(',')[0]?.trim() || 'BHILAI';
+  const shortLocation =
+    profile.location?.split(',')[0]?.split('/')[0]?.trim() || 'BHILAI';
 
   return (
     <div className="space-y-4 pt-1 pb-4">
-      {/* 1. Mobile Status Strip: Single-line, No-wrap */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="inline-flex items-center gap-2 rounded-full border border-hairline bg-surface/90 px-3 py-1.5 backdrop-blur-md studio-type-mono text-[10px] xs:text-[11px] text-ink/80 shadow-xs whitespace-nowrap">
+      {/* 1. Mobile Status Strip: Single-line, No-overflow */}
+      <div className="flex items-center justify-between gap-2 min-w-0">
+        <div className="inline-flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden rounded-full border border-hairline bg-surface/90 px-2.5 py-1.5 backdrop-blur-md studio-type-mono text-[10px] xs:text-[11px] text-ink/80 shadow-xs">
           <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-          <span className="font-semibold text-ink uppercase tracking-wider">
+          <span className="font-semibold text-ink uppercase tracking-wider truncate">
             {hero.availabilityText || 'AVAILABLE FOR COMMISSIONS'}
           </span>
-          <span className="text-hairline" aria-hidden="true">
+          <span className="text-hairline shrink-0" aria-hidden="true">
             ·
           </span>
-          <span className="uppercase tracking-wider text-ink/90 font-medium">
+          <span className="uppercase tracking-wider text-ink/90 font-medium shrink-0 truncate max-w-[78px]">
             {shortLocation}
           </span>
         </div>

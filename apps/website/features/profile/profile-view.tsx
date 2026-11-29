@@ -513,33 +513,33 @@ export function ProfileView({
 
                 {/* Spotify Account Metadata Strip */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="rounded-2xl border border-hairline bg-surface p-4">
+                  <div className="rounded-2xl border border-hairline bg-surface p-3.5 sm:p-4 min-w-0">
                     <div className="studio-type-mono text-[10px] uppercase text-ink-muted">Plan</div>
-                    <div className="font-display text-lg font-extrabold text-ink capitalize mt-0.5">
+                    <div className="font-display text-base sm:text-lg font-extrabold text-ink capitalize mt-0.5 truncate">
                       {session.spotify.product || 'Standard'}
                     </div>
                   </div>
-                  <div className="rounded-2xl border border-hairline bg-surface p-4">
+                  <div className="rounded-2xl border border-hairline bg-surface p-3.5 sm:p-4 min-w-0">
                     <div className="studio-type-mono text-[10px] uppercase text-ink-muted">
                       Region
                     </div>
-                    <div className="font-display text-lg font-extrabold text-ink uppercase mt-0.5">
+                    <div className="font-display text-base sm:text-lg font-extrabold text-ink uppercase mt-0.5 truncate">
                       {session.spotify.country || 'Global'}
                     </div>
                   </div>
-                  <div className="rounded-2xl border border-hairline bg-surface p-4">
+                  <div className="rounded-2xl border border-hairline bg-surface p-3.5 sm:p-4 min-w-0">
                     <div className="studio-type-mono text-[10px] uppercase text-ink-muted">
                       Followers
                     </div>
-                    <div className="font-display text-lg font-extrabold text-ink mt-0.5">
+                    <div className="font-display text-base sm:text-lg font-extrabold text-ink mt-0.5 truncate">
                       {(session.spotify.followers ?? 0).toLocaleString()}
                     </div>
                   </div>
-                  <div className="rounded-2xl border border-hairline bg-surface p-4">
+                  <div className="rounded-2xl border border-hairline bg-surface p-3.5 sm:p-4 min-w-0">
                     <div className="studio-type-mono text-[10px] uppercase text-ink-muted">
                       Web Playback
                     </div>
-                    <div className="font-display text-lg font-extrabold text-emerald-400 mt-0.5">
+                    <div className="font-display text-base sm:text-lg font-extrabold text-emerald-400 mt-0.5 truncate">
                       {spotifySdk.status === 'ready'
                         ? 'SDK Ready'
                         : session.spotify.product === 'premium'

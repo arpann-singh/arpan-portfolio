@@ -105,7 +105,7 @@ export function SelectedWorksView({ projects, categories }: SelectedWorksViewPro
           <div
             role="toolbar"
             aria-label="Filter projects by discipline"
-            className="flex flex-wrap items-center gap-2.5 pt-2"
+            className="flex flex-nowrap overflow-x-auto no-scrollbar -mx-1 px-1 pb-1 sm:mx-0 sm:px-0 sm:pb-0 sm:flex-wrap items-center gap-2 sm:gap-2.5 pt-2 [&>*]:shrink-0"
           >
             <FilterPill
               active={activeCategoryId === 'all'}
