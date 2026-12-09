@@ -129,6 +129,12 @@ export const DEFAULT_NAVIGATION_DRAFT: NavigationContent = {
       visible: true,
     },
     {
+      id: 'arhym',
+      label: 'Arhym',
+      target: { kind: 'route', route: '/arhym' },
+      visible: true,
+    },
+    {
       id: 'journal',
       label: 'Journal',
       target: { kind: 'route', route: '/journal' },

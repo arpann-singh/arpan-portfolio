@@ -37,6 +37,19 @@ export interface SiteHeaderProps {
   };
 }
 
+function ArhymNavIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="24 32 60 44"
+      fill="currentColor"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M51.02,34.94C50.55,35.1 49.68,35.72 49.13,36.39C48.5,37.4 45.87,42.89 44.3,45.82C42.97,47.93 41.44,49.79 39.86,51.02C38.69,51.4 37.7,50.83 37.24,49.51C37.22,47.87 37.36,45.91 37.06,44.78C36.5,44.36 35.7,44.41 34.69,45.25C33.39,47.74 31.68,50.45 30.1,52.06C28.49,53.15 27.72,54.05 27.91,54.8C28.57,55.36 29.68,56.84 30.08,58.78C30.05,60.7 29.94,62.32 30.49,63.51C31.25,63.68 32.01,63.34 33.17,61.8C34.34,59.53 35.7,57.52 37.11,56.54C38.25,56.58 39.23,57.45 39.9,59.06C40.25,61.9 40.07,66.36 39.66,69.94C39.66,71.83 40.33,72.64 41.56,72.84C42.57,72.48 43.58,71.45 44.5,69.94C46.31,66.01 48.17,62.47 49.65,60.1C50.79,58.68 51.85,57.73 53.01,57.3C54.14,57.7 54.95,59.42 55.17,63.32C54.92,67.27 54.58,70.6 54.77,72.11C55.35,72.87 56.25,73.09 57.26,72.82C58.3,71.96 59.19,70.79 60.31,68.52C62.27,64.36 63.79,61.61 65.86,58.68C67.39,57.16 68.61,56.44 69.56,56.37C70.4,56.89 70.85,58.4 70.6,61.71C70.72,62.78 71.17,63.34 72.21,63.45C73.25,62.58 74.86,59.68 76.06,57.74C77.21,56.29 78.55,55.03 80.12,53.67C80.31,53.07 79.95,52.16 78.93,51.26C78.32,50.35 77.91,49.03 77.9,48.37C77.93,45.63 77.79,44.7 77.03,44C76.18,44.08 75.46,44.67 74.92,45.53C73.56,48.31 72.59,49.89 71.26,50.86C70.06,50.8 69.17,49.96 68.5,48.37C68.08,46.34 67.98,42.79 68.29,37.68C68.14,36.07 67.46,35.18 66.72,34.96C65.73,35.07 64.64,35.79 63.58,37.3C61.79,41.18 59.76,45.25 57.48,48.75C56.35,49.83 55.28,50.27 54.33,50.11C53.64,49.3 53.15,47.8 52.87,42.79C53.18,38.55 53.2,36.14 52.44,35.14C51.78,34.9 51.23,34.91 51.02,34.94Z" />
+    </svg>
+  );
+}
+
 function getNavItemIcon(id: string) {
   switch (id) {
     case 'home':
@@ -51,6 +64,8 @@ function getNavItemIcon(id: string) {
       return User;
     case 'music':
       return Disc3;
+    case 'arhym':
+      return ArhymNavIcon;
     case 'journal':
       return Sparkles;
     case 'cv':
@@ -119,7 +134,7 @@ export function SiteHeader({ siteName, navigation, availability }: SiteHeaderPro
   const hasExplicitMusicItem = navigation.items.some(
     (item) => item.id === 'music' || (item.target.kind === 'route' && item.target.route === '/music'),
   );
-  const effectiveItems: NavItem[] = hasExplicitMusicItem
+  const withMusicItems: NavItem[] = hasExplicitMusicItem
     ? navigation.items
     : [
         ...navigation.items,
@@ -127,6 +142,21 @@ export function SiteHeader({ siteName, navigation, availability }: SiteHeaderPro
           id: 'music',
           label: 'Music Universe',
           target: { kind: 'route', route: '/music' },
+          visible: true,
+        },
+      ];
+
+  const hasExplicitArhymItem = withMusicItems.some(
+    (item) => item.id === 'arhym' || (item.target.kind === 'route' && item.target.route === '/arhym'),
+  );
+  const effectiveItems: NavItem[] = hasExplicitArhymItem
+    ? withMusicItems
+    : [
+        ...withMusicItems,
+        {
+          id: 'arhym',
+          label: 'Arhym',
+          target: { kind: 'route', route: '/arhym' },
           visible: true,
         },
       ];
@@ -150,6 +180,7 @@ export function SiteHeader({ siteName, navigation, availability }: SiteHeaderPro
         photography: 'Photo',
         about: 'About',
         music: 'Music',
+        arhym: 'Arhym',
         journal: 'Journal',
       };
       return {
