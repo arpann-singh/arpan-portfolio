@@ -88,6 +88,11 @@ const nextConfig: NextConfig = {
         hostname: '*.ggpht.com',
         pathname: '/**',
       },
+      {
+        protocol: 'https',
+        hostname: '*.saavncdn.com',
+        pathname: '/**',
+      },
     ],
   },
   async headers() {
@@ -95,7 +100,7 @@ const nextConfig: NextConfig = {
       "default-src 'self'",
       "script-src 'self' 'unsafe-eval' 'unsafe-inline' https://sdk.scdn.co https://www.youtube.com https://s.ytimg.com",
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' https://i.ibb.co https://ibb.co https://*.ibb.co https://images.unsplash.com https://plus.unsplash.com https://*.unsplash.com https://unsplash.com https://i.scdn.co https://*.scdn.co https://i.ytimg.com https://*.ytimg.com https://lh3.googleusercontent.com https://*.googleusercontent.com https://yt3.ggpht.com https://*.ggpht.com data: blob:",
+      "img-src 'self' https://i.ibb.co https://ibb.co https://*.ibb.co https://images.unsplash.com https://plus.unsplash.com https://*.unsplash.com https://unsplash.com https://i.scdn.co https://*.scdn.co https://i.ytimg.com https://*.ytimg.com https://lh3.googleusercontent.com https://*.googleusercontent.com https://yt3.ggpht.com https://*.ggpht.com https://*.saavncdn.com data: blob:",
       "font-src 'self' data:",
       "connect-src 'self' https: wss:",
       "media-src 'self' https: data: blob:",
