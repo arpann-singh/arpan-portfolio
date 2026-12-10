@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import '@/styles/arhym.css';
 
 const ANDROID_APK_URL =
-  'https://drive.google.com/file/d/1X1pfkNTxadXxroU9UinWdkPeL_BfzptJ/view?usp=sharing';
+  'https://drive.google.com/file/d/1Gb95z5AOB7QqdwHlLiqiaZir34NkfrNV/view?usp=sharing';
 const WINDOWS_EXE_URL =
-  'https://drive.google.com/file/d/1eTuAvK8F-qAdmzB9R_yJeFKTYR_jKnUB/view?usp=sharing';
+  'https://drive.google.com/file/d/1RdR0o4uZvFK8C1k1el9AZkGrRKEBKwfj/view?usp=drive_link';
 
 const SAAVN_PRIMARY = 'https://saavn.sumit.co/api/search/songs';
 const SAAVN_BACKUP = 'https://jiosaavn-api-privatecvc2.vercel.app/search/songs';
