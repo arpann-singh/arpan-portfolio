@@ -135,6 +135,12 @@ export const DEFAULT_NAVIGATION_DRAFT: NavigationContent = {
       visible: true,
     },
     {
+      id: 'scores',
+      label: 'Scores',
+      target: { kind: 'external', url: 'https://scores.arpan.page' },
+      visible: true,
+    },
+    {
       id: 'journal',
       label: 'Journal',
       target: { kind: 'route', route: '/journal' },

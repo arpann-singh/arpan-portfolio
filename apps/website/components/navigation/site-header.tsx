@@ -18,6 +18,7 @@ import {
   Palette,
   Sparkles,
   Terminal,
+  Trophy,
   User,
   X,
 } from 'lucide-react';
@@ -66,6 +67,8 @@ function getNavItemIcon(id: string) {
       return Disc3;
     case 'arhym':
       return ArhymNavIcon;
+    case 'scores':
+      return Trophy;
     case 'journal':
       return Sparkles;
     case 'cv':
@@ -149,7 +152,7 @@ export function SiteHeader({ siteName, navigation, availability }: SiteHeaderPro
   const hasExplicitArhymItem = withMusicItems.some(
     (item) => item.id === 'arhym' || (item.target.kind === 'route' && item.target.route === '/arhym'),
   );
-  const effectiveItems: NavItem[] = hasExplicitArhymItem
+  const withArhymItems: NavItem[] = hasExplicitArhymItem
     ? withMusicItems
     : [
         ...withMusicItems,
@@ -157,6 +160,23 @@ export function SiteHeader({ siteName, navigation, availability }: SiteHeaderPro
           id: 'arhym',
           label: 'Arhym',
           target: { kind: 'route', route: '/arhym' },
+          visible: true,
+        },
+      ];
+
+  const hasExplicitScoresItem = withArhymItems.some(
+    (item) =>
+      item.id === 'scores' ||
+      (item.target.kind === 'external' && item.target.url.includes('scores.arpan.page')),
+  );
+  const effectiveItems: NavItem[] = hasExplicitScoresItem
+    ? withArhymItems
+    : [
+        ...withArhymItems,
+        {
+          id: 'scores',
+          label: 'Scores',
+          target: { kind: 'external', url: 'https://scores.arpan.page' },
           visible: true,
         },
       ];
@@ -181,6 +201,7 @@ export function SiteHeader({ siteName, navigation, availability }: SiteHeaderPro
         about: 'About',
         music: 'Music',
         arhym: 'Arhym',
+        scores: 'Scores',
         journal: 'Journal',
       };
       return {
