@@ -21,16 +21,18 @@ import {
 import { loadSiteShell, type ResolvedSiteShell } from '@/lib/site-defaults';
 import { PREVIEW_COOKIE_NAME } from '@/lib/webhooks';
 import {
-  DEMO_ARTWORKS,
   DEMO_EDUCATION,
   DEMO_EXPERIENCE,
   DEMO_JOURNAL_POSTS,
-  DEMO_PHOTO_COLLECTIONS,
-  DEMO_PHOTOS,
   DEMO_PROJECT_CATEGORIES,
-  DEMO_PROJECTS,
   DEMO_SKILLS,
 } from '@/lib/demo-data';
+import { REAL_ARTWORKS as DEMO_ARTWORKS } from '@/lib/real-artworks';
+import {
+  REAL_PHOTO_COLLECTIONS as DEMO_PHOTO_COLLECTIONS,
+  REAL_PHOTOS as DEMO_PHOTOS,
+} from '@/lib/real-photography';
+import { REAL_PROJECTS as DEMO_PROJECTS } from '@/lib/real-projects';
 
 export interface PreviewSessionState {
   enabled: boolean;
@@ -309,7 +311,13 @@ export async function getAboutData(): Promise<{
     }),
   ]);
 
-  return { shell, skills, experience, education, photos: photosPage.items };
+  return {
+    shell,
+    skills: skills.length > 0 ? skills : DEMO_SKILLS,
+    experience: experience.length > 0 ? experience : DEMO_EXPERIENCE,
+    education: education.length > 0 ? education : DEMO_EDUCATION,
+    photos: photosPage.items.length > 0 ? photosPage.items : DEMO_PHOTOS,
+  };
 }
 
 export async function getContactData(): Promise<{ shell: ResolvedSiteShell }> {
@@ -378,6 +386,9 @@ export async function getCvData(): Promise<{
   skills: PublishedItem<SkillContent>[];
   experience: PublishedItem<ExperienceContent>[];
   education: PublishedItem<EducationContent>[];
+  artworksCount: number;
+  photosCount: number;
+  collectionsCount: number;
 }> {
   const { client, preview } = await getConfiguredClient();
   const shell = await loadSiteShell(preview.previewToken);
@@ -388,22 +399,32 @@ export async function getCvData(): Promise<{
       skills: DEMO_SKILLS,
       experience: DEMO_EXPERIENCE,
       education: DEMO_EDUCATION,
+      artworksCount: DEMO_ARTWORKS.length,
+      photosCount: DEMO_PHOTOS.length,
+      collectionsCount: DEMO_PHOTO_COLLECTIONS.length,
     };
   }
 
-  const [projectsPage, skills, experience, education] = await Promise.all([
-    safeRead(() => client.listProjects({ featured: true, limit: 12 }), { items: [], nextCursor: null }),
-    safeRead(() => client.listSkills(), []),
-    safeRead(() => client.listExperience(), []),
-    safeRead(() => client.listEducation(), []),
-  ]);
+  const [projectsPage, skills, experience, education, artworksPage, photosPage, collections] =
+    await Promise.all([
+      safeRead(() => client.listProjects({ limit: 24 }), { items: [], nextCursor: null }),
+      safeRead(() => client.listSkills(), []),
+      safeRead(() => client.listExperience(), []),
+      safeRead(() => client.listEducation(), []),
+      safeRead(() => client.listGraphicDesign({ limit: 60 }), { items: [], nextCursor: null }),
+      safeRead(() => client.listPhotography({ limit: 60 }), { items: [], nextCursor: null }),
+      safeRead(() => client.listPhotoCollections(), []),
+    ]);
 
   return {
     shell,
-    projects: projectsPage.items,
-    skills,
-    experience,
-    education,
+    projects: projectsPage.items.length > 0 ? projectsPage.items : DEMO_PROJECTS,
+    skills: skills.length > 0 ? skills : DEMO_SKILLS,
+    experience: experience.length > 0 ? experience : DEMO_EXPERIENCE,
+    education: education.length > 0 ? education : DEMO_EDUCATION,
+    artworksCount: artworksPage.items.length || DEMO_ARTWORKS.length,
+    photosCount: photosPage.items.length || DEMO_PHOTOS.length,
+    collectionsCount: collections.length || DEMO_PHOTO_COLLECTIONS.length,
   };
 }
 

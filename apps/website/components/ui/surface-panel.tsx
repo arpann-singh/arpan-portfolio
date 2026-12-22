@@ -20,9 +20,9 @@ export function SurfacePanel({
   return (
     <div
       className={cn(
-        'relative border border-hairline rounded-studio-lg',
-        tone === 'surface' && 'bg-surface',
-        tone === 'elevated' && 'bg-surface-elevated shadow-studio-subtle',
+        'relative border border-hairline rounded-studio-lg transition-shadow duration-300',
+        tone === 'surface' && 'editorial-paper-card bg-surface',
+        tone === 'elevated' && 'editorial-paper-card bg-surface-elevated',
         tone === 'canvas' && 'bg-canvas',
         padding === 'sm' && 'p-4 md:p-5',
         padding === 'md' && 'p-6 md:p-8',

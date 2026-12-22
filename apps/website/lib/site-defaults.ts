@@ -44,7 +44,7 @@ export function resolveSiteShell(bundle: PublicSiteBundle | null | undefined): R
       introduction:
         rawProfile.introduction.trim() ||
         'Operating at the intersection of Swiss typography, real-time creative computing, and tactile brand identity.',
-      location: rawProfile.location || 'NEW DELHI / GLOBAL',
+      location: rawProfile.location || 'Bhilai, Chhattisgarh',
       philosophy:
         rawProfile.philosophy ||
         'Design is the synthesis of mathematical rigor and visceral aesthetic expression.',

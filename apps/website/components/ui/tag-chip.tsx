@@ -46,7 +46,7 @@ export function FilterPill({ active, onSelect, count, children, className }: Fil
       aria-pressed={active}
       onClick={onSelect}
       className={cn(
-        'inline-flex min-h-10 items-center gap-2 rounded-studio-pill border px-4 py-1.5 studio-type-mono uppercase transition-colors cursor-pointer',
+        'inline-flex min-h-11 sm:min-h-10 shrink-0 whitespace-nowrap items-center gap-2 rounded-studio-pill border px-4 py-1.5 studio-type-mono uppercase transition-colors cursor-pointer active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
         active
           ? 'border-ink bg-ink text-canvas'
           : 'border-hairline bg-surface text-ink-muted hover:border-ink hover:text-ink',

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { ReadingProgress } from '@/components/ui/reading-progress';
 import { JournalPostView } from '@/features/journal/journal-post-view';
 import { getJournalPostData } from '@/lib/portfolio-data';
 import { buildArticleJsonLd, buildPageMetadata, serializeJsonLd } from '@/lib/seo';
@@ -51,6 +52,7 @@ export default async function JournalPostPage({ params }: JournalPostPageProps) 
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
+      <ReadingProgress />
       <JournalPostView post={post} />
     </>
   );

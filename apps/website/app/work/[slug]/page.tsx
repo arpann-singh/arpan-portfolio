@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { ReadingProgress } from '@/components/ui/reading-progress';
 import { CaseStudyView } from '@/features/work/case-study-view';
 import { getProjectDetailData } from '@/lib/portfolio-data';
 import { buildPageMetadata, buildProjectJsonLd, serializeJsonLd } from '@/lib/seo';
@@ -51,6 +52,7 @@ export default async function ProjectDetailPage({ params }: ProjectPageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
+      <ReadingProgress />
       <CaseStudyView detail={detail} />
     </>
   );

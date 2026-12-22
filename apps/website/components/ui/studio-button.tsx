@@ -23,9 +23,9 @@ function resolveVariantClasses(
   size: ButtonSize,
 ): string {
   const sizeClasses: Record<ButtonSize, string> = {
-    sm: 'min-h-9 px-3.5 py-1.5 studio-type-mono uppercase gap-2',
-    md: 'min-h-11 px-5 py-2.5 studio-type-mono uppercase gap-2.5',
-    lg: 'min-h-12 px-7 py-3.5 studio-type-mono uppercase gap-3',
+    sm: 'min-h-11 sm:min-h-9 px-4 sm:px-3.5 py-2 sm:py-1.5 studio-type-mono uppercase gap-2 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+    md: 'min-h-11 px-5 py-2.5 studio-type-mono uppercase gap-2.5 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+    lg: 'min-h-12 px-7 py-3.5 studio-type-mono uppercase gap-3 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
   };
 
   if (tone === 'ghost') {

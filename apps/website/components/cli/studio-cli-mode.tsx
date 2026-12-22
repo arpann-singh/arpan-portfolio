@@ -512,7 +512,7 @@ export function StudioCliMode() {
               'STUDIO PROFILE // ARPAN SINGH',
               '───────────────────────────────────────────────────────────────────────────────',
               'ROLE:         Systems Engineer & Digital Product Architect',
-              'BASE:         Bhilai, Chhattisgarh, India [21.19° N // 81.38° E]',
+              'BASE:         Bhilai, Chhattisgarh [21.19° N // 81.38° E]',
               'DISCIPLINE:   Computer Vision, Low-Latency Web Platforms & Swiss Interfaces',
               'AVAILABILITY: Open to Internships, Co-ops & Engineering Collaborations (2026)',
               '',
@@ -526,6 +526,13 @@ export function StudioCliMode() {
               '───────────────────────────────────────────────────────────────────────────────',
             ].join('\n'),
           });
+          break;
+        }
+
+        case 'sudo studio':
+        case 'vault': {
+          closeCli();
+          window.dispatchEvent(new CustomEvent('studio:open-stealth-admin'));
           break;
         }
 

@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from 'react';
 import type { PhotoCollectionContent, PhotoContent, PublishedItem } from '@studio/shared-types';
-import { RevealBlock } from '@/animations/animated-text';
 import { Container } from '@/components/layout/container';
 import { EditorialGrid, GridCell } from '@/components/layout/editorial-grid';
 import { HairlineDivider } from '@/components/layout/hairline-divider';
@@ -100,11 +99,11 @@ export function PhotographyView({ photos, collections }: PhotographyViewProps) {
   const slideIndexById = useMemo(() => new Map(slides.map((s, idx) => [s.id, idx])), [slides]);
 
   return (
-    <div className="pb-16">
-      <section className="pt-12 pb-10 md:pt-20 md:pb-14">
-        <Container className="space-y-8">
+    <div className="pb-12 md:pb-16">
+      <section className="pt-8 pb-6 md:pt-16 md:pb-12">
+        <Container className="space-y-6 md:space-y-8">
           <EditorialGrid className="items-end">
-            <GridCell mobile={4} tablet={8} desktop={8} className="space-y-5">
+            <GridCell mobile={4} tablet={8} desktop={8} className="space-y-4 md:space-y-5">
               <Eyebrow index="03" withRule>
                 Visual Observation
               </Eyebrow>
@@ -127,7 +126,7 @@ export function PhotographyView({ photos, collections }: PhotographyViewProps) {
             <div
               role="toolbar"
               aria-label="Filter photographs"
-              className="flex flex-wrap items-center gap-2.5 pt-2"
+              className="flex flex-nowrap sm:flex-wrap items-center gap-2 sm:gap-2.5 overflow-x-auto no-scrollbar pb-1 pt-1"
             >
               <FilterPill
                 active={selectedCategory === 'all' && selectedCollectionId === null}
@@ -160,8 +159,8 @@ export function PhotographyView({ photos, collections }: PhotographyViewProps) {
           <Container>
             <HairlineDivider marks />
           </Container>
-          <section aria-label="Featured photo series" className="py-12 md:py-16">
-            <Container className="space-y-6">
+          <section aria-label="Featured photo series" className="py-8 md:py-14">
+            <Container className="space-y-5 md:space-y-6">
               <div className="flex items-center justify-between gap-4">
                 <Eyebrow withRule>Curated Series</Eyebrow>
                 {selectedCollectionId ? (
@@ -175,7 +174,7 @@ export function PhotographyView({ photos, collections }: PhotographyViewProps) {
                 ) : null}
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
                 {collections.map((col) => {
                   const isSelected = selectedCollectionId === col.id;
                   return (
@@ -257,47 +256,49 @@ export function PhotographyView({ photos, collections }: PhotographyViewProps) {
               }
             />
           ) : (
-            <div className="columns-1 sm:columns-2 lg:columns-3 gap-6 space-y-6">
+            <div className="columns-1 sm:columns-2 lg:columns-3 gap-4 sm:gap-5 lg:gap-6 space-y-4 sm:space-y-5 lg:space-y-6">
               {filteredPhotos.map((photo, idx) => {
                 const slideIdx = slideIndexById.get(photo.id);
                 return (
-                  <RevealBlock
+                  <figure
                     key={photo.id}
-                    delay={(idx % 3) * 0.05}
-                    className="break-inside-avoid"
+                    className="break-inside-avoid editorial-paper-card editorial-paper-interactive group rounded-xl p-2.5 pb-3 sm:p-3 sm:pb-4 space-y-2.5 sm:space-y-3"
                   >
-                    <figure className="group space-y-2.5">
-                      <button
-                        type="button"
-                        disabled={slideIdx === undefined}
-                        onClick={() => {
-                          if (slideIdx !== undefined) {
-                            setActiveSlideIndex(slideIdx);
-                          }
-                        }}
-                        data-cursor-label="INSPECT"
-                        className="block w-full text-left cursor-pointer disabled:cursor-default"
-                      >
-                        <ArtworkFrame
-                          image={photo.image}
-                          aspect="intrinsic"
-                          placeholderLabel={photo.title ?? 'Photograph'}
-                          sizes="(min-width: 1024px) 32vw, (min-width: 640px) 48vw, 100vw"
-                        />
-                      </button>
-
-                      {photo.title || photo.location || photo.category ? (
-                        <figcaption className="flex items-center justify-between gap-3 px-0.5 studio-type-mono uppercase text-ink-muted">
-                          <span className="truncate text-ink">
-                            {photo.title ?? photo.category ?? 'Frame'}
-                          </span>
-                          {photo.location ? (
-                            <span className="shrink-0">{photo.location}</span>
-                          ) : null}
-                        </figcaption>
-                      ) : null}
-                    </figure>
-                  </RevealBlock>
+                    <button
+                      type="button"
+                      disabled={slideIdx === undefined}
+                      onClick={() => {
+                        if (slideIdx !== undefined) {
+                          setActiveSlideIndex(slideIdx);
+                        }
+                      }}
+                      data-cursor-label="INSPECT"
+                      className="block w-full text-left cursor-pointer disabled:cursor-default"
+                    >
+                      <ArtworkFrame
+                        image={photo.image}
+                        aspect="intrinsic"
+                        priority={idx < 3}
+                        placeholderLabel={photo.title || 'Frame'}
+                        sizes="(min-width: 1024px) 32vw, (min-width: 640px) 48vw, 100vw"
+                      />
+                    </button>
+                    <figcaption className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-1 pt-1 border-t border-hairline/70">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="h-2 w-2 rounded-full bg-accent shrink-0" aria-hidden="true" />
+                        <span className="truncate text-xs font-medium text-ink">
+                          {photo.title || photo.category || `Frame ${String(idx + 1).padStart(2, '0')}`}
+                        </span>
+                      </div>
+                      <span className="studio-type-mono text-[10px] uppercase text-ink-muted shrink-0">
+                        {[
+                          photo.exif.focalLength || '35mm',
+                          photo.exif.aperture || 'f/2.8',
+                          photo.exif.iso ? `ISO ${photo.exif.iso}` : 'ISO 400',
+                        ].join(' · ')}
+                      </span>
+                    </figcaption>
+                  </figure>
                 );
               })}
             </div>

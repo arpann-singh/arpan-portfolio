@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ArrowDown, ArrowUp, Plus, RefreshCw, Trash2 } from 'lucide-react-native';
 import { useCmsTheme } from '@/hooks/use-cms-theme';
+import { usePinLock } from '@/hooks/use-pin-lock';
 import { useAdminSession } from '@/hooks/use-admin-session';
 import { useSingletonDocumentEditor } from '@/hooks/use-document-editor';
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes';
@@ -49,6 +50,9 @@ export default function WebsiteSettingsEditorScreen(): React.JSX.Element {
   const [syncing, setSyncing] = React.useState(false);
   const [syncReport, setSyncReport] = React.useState<any>(null);
   const [syncMessage, setSyncMessage] = React.useState<string | null>(null);
+  const { pinEnabled, setPinEnabled, updatePin, lockNow } = usePinLock();
+  const [nextPin, setNextPin] = React.useState('');
+  const [pinStatus, setPinStatus] = React.useState<string | null>(null);
 
   const editor = useSingletonDocumentEditor('website_settings');
   const { requestLeave } = useUnsavedChangesGuard(editor.isDirty, () => router.back());
@@ -125,6 +129,49 @@ export default function WebsiteSettingsEditorScreen(): React.JSX.Element {
           Every field on this screen directly modifies the live landing page (`/`), the interactive
           3D sculpture, continuous animated grid in CSS, section sequence, or the global site footer.
         </BodyText>
+      </SurfaceCard>
+
+      {/* Security & Studio PIN Lock */}
+      <SurfaceCard style={{ gap: space[3] }}>
+        <MonoLabel color={colors.accent}>SECURITY &amp; STUDIO PIN</MonoLabel>
+        <SectionTitle>Admin PIN Authentication</SectionTitle>
+        <SwitchRow
+          label="Require 4-digit PIN on launch"
+          description="Protects the CMS workspace on both web and Android."
+          value={pinEnabled}
+          onValueChange={setPinEnabled}
+        />
+        <FormField
+          label="Change Studio PIN (4 digits)"
+          value={nextPin}
+          onChangeText={(text) => {
+            setPinStatus(null);
+            setNextPin(text.replace(/\D/g, '').slice(0, 4));
+          }}
+          placeholder="Enter new 4-digit PIN (e.g. 2026)"
+          keyboardType="number-pad"
+        />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+          <CmsButton
+            label="Save New PIN"
+            onPress={() => {
+              if (updatePin(nextPin)) {
+                setNextPin('');
+                setPinStatus('Studio PIN updated.');
+              } else {
+                setPinStatus('PIN must be exactly 4 digits.');
+              }
+            }}
+          />
+          {pinEnabled ? (
+            <CmsButton label="Lock Studio Now" variant="outline" onPress={lockNow} />
+          ) : null}
+        </View>
+        {pinStatus ? (
+          <BodyText small muted>
+            {pinStatus}
+          </BodyText>
+        ) : null}
       </SurfaceCard>
 
       {/* Cloud Firestore & ImgBB Data Synchronization Card */}

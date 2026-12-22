@@ -67,9 +67,10 @@ export function JournalListView({ posts }: JournalListViewProps) {
                     className="group grid grid-cols-1 lg:grid-cols-12 gap-6 py-8 md:py-10 items-center"
                   >
                     <div className="lg:col-span-3 studio-type-mono uppercase text-ink-muted space-y-1">
-                      <p className="text-accent">
-                        {String(idx + 1).padStart(2, '0')} / {post.publishedAt.slice(0, 10)}
+                      <p className="text-accent font-semibold">
+                        ISSUE #{String(idx + 1).padStart(2, '0')} · {post.publishedAt.slice(0, 10)}
                       </p>
+                      <p className="text-[10px] tracking-widest">Studio Dispatch · 4 Min Read</p>
                       {post.tags.length > 0 ? (
                         <div className="flex flex-wrap gap-1.5 pt-2">
                           {post.tags.slice(0, 2).map((tag) => (

@@ -79,51 +79,53 @@ export function SelectedWorksView({ projects, categories }: SelectedWorksViewPro
   return (
     <div className="pb-16">
       {/* Exhibition Header */}
-      <section className="pt-12 pb-10 md:pt-20 md:pb-14">
-        <Container className="space-y-8">
-          <EditorialGrid className="items-end">
-            <GridCell mobile={4} tablet={8} desktop={8} className="space-y-5">
-              <Eyebrow index="01" withRule>
-                Selected Works
-              </Eyebrow>
-              <DisplayHeadline
-                as="h1"
-                size="h1"
-                headline="DIGITAL PRODUCTS, BRAND SYSTEMS & VISUAL EXPERIMENTS."
-                emphasis="VISUAL EXPERIMENTS."
-              />
-            </GridCell>
-            <GridCell mobile={4} tablet={8} desktop={4} className="lg:pb-2">
-              <EditorialLead className="text-ink-muted">
-                Selected commissions, product case studies, and self-directed explorations across
-                UI/UX, graphic identity, and creative engineering.
-              </EditorialLead>
-            </GridCell>
-          </EditorialGrid>
+      <section className="pt-8 pb-8 md:pt-12 md:pb-10">
+        <Container>
+          <div className="editorial-paper-card rounded-2xl md:rounded-3xl p-6 sm:p-8 md:p-10 space-y-8">
+            <EditorialGrid className="items-end">
+              <GridCell mobile={4} tablet={8} desktop={8} className="space-y-5">
+                <Eyebrow index="01" withRule>
+                  Selected Works
+                </Eyebrow>
+                <DisplayHeadline
+                  as="h1"
+                  size="h1"
+                  headline="DIGITAL PRODUCTS, BRAND SYSTEMS & VISUAL EXPERIMENTS."
+                  emphasis="VISUAL EXPERIMENTS."
+                />
+              </GridCell>
+              <GridCell mobile={4} tablet={8} desktop={4} className="lg:pb-2">
+                <EditorialLead className="text-ink-muted">
+                  Selected commissions, product case studies, and self-directed explorations across
+                  UI/UX, graphic identity, and creative engineering.
+                </EditorialLead>
+              </GridCell>
+            </EditorialGrid>
 
-          {/* Accessible Category Filter Bar */}
-          <div
-            role="toolbar"
-            aria-label="Filter projects by discipline"
-            className="flex flex-nowrap overflow-x-auto no-scrollbar -mx-1 px-1 pb-1 sm:mx-0 sm:px-0 sm:pb-0 sm:flex-wrap items-center gap-2 sm:gap-2.5 pt-2 [&>*]:shrink-0"
-          >
-            <FilterPill
-              active={activeCategoryId === 'all'}
-              count={projects.length}
-              onSelect={() => setActiveCategoryId('all')}
+            {/* Physical File-Folder Tab Filter Bar */}
+            <div
+              role="toolbar"
+              aria-label="Filter projects by discipline"
+              className="flex flex-nowrap overflow-x-auto no-scrollbar -mx-1 px-1 pb-1 sm:mx-0 sm:px-0 sm:pb-0 sm:flex-wrap items-end gap-1.5 pt-2 border-b border-hairline [&>*]:shrink-0"
             >
-              All Works
-            </FilterPill>
-            {filterCategories.map((cat) => (
               <FilterPill
-                key={cat.id}
-                active={activeCategoryId === cat.id}
-                count={cat.count}
-                onSelect={() => setActiveCategoryId(cat.id)}
+                active={activeCategoryId === 'all'}
+                count={projects.length}
+                onSelect={() => setActiveCategoryId('all')}
               >
-                {cat.name}
+                All Works
               </FilterPill>
-            ))}
+              {filterCategories.map((cat) => (
+                <FilterPill
+                  key={cat.id}
+                  active={activeCategoryId === cat.id}
+                  count={cat.count}
+                  onSelect={() => setActiveCategoryId(cat.id)}
+                >
+                  {cat.name}
+                </FilterPill>
+              ))}
+            </div>
           </div>
         </Container>
       </section>
@@ -162,10 +164,8 @@ export function SelectedWorksView({ projects, categories }: SelectedWorksViewPro
               }
             />
           ) : (
-            <EditorialGrid className="gap-y-14 lg:gap-y-20">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
               {filteredProjects.map((project, index) => {
-                const slot =
-                  ASYMMETRIC_RHYTHM[index % ASYMMETRIC_RHYTHM.length] ?? ASYMMETRIC_RHYTHM[0]!;
                 const categoryName = project.categoryId
                   ? (categoryById.get(project.categoryId)?.name ??
                      categories.find((c) => c.slug === project.categoryId)?.name ??
@@ -173,27 +173,19 @@ export function SelectedWorksView({ projects, categories }: SelectedWorksViewPro
                   : null;
 
                 return (
-                  <GridCell
-                    key={project.id}
-                    mobile={4}
-                    tablet={index % 3 === 0 ? 8 : 4}
-                    desktop={slot.desktop}
-                    desktopStart={slot.desktopStart}
-                    className={slot.offsetClass}
-                  >
-                    <RevealBlock delay={(index % 2) * 0.08}>
-                      <ProjectCard
-                        project={project}
-                        categoryName={categoryName}
-                        indexNumber={index + 1}
-                        aspect={slot.aspect}
-                        priority={index < 2}
-                      />
-                    </RevealBlock>
-                  </GridCell>
+                  <RevealBlock key={project.id} delay={(index % 3) * 0.06} className="h-full">
+                    <ProjectCard
+                      project={project}
+                      categoryName={categoryName}
+                      indexNumber={index + 1}
+                      aspect="16/10"
+                      priority={index < 3}
+                      featured={index === 0}
+                    />
+                  </RevealBlock>
                 );
               })}
-            </EditorialGrid>
+            </div>
           )}
         </Container>
       </section>

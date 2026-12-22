@@ -63,43 +63,34 @@ export function StudioSection({
       data-cms-section-title={title || eyebrow || id}
       data-cms-section-layout={layout}
       className={cn(
-        'relative group/studio-section border-b border-hairline/60 dark:border-white/10 transition-all overflow-hidden',
-        surface === 'surface' ? 'bg-surface' : 'bg-canvas',
+        'relative group/studio-section py-4 md:py-6 transition-all',
         className
       )}
     >
-      {/* Optional Background Animated SVG Graphic */}
-      {backgroundGraphic ? (
-        <div className="pointer-events-none select-none absolute inset-0 z-0 overflow-hidden" aria-hidden="true">
-          {backgroundGraphic}
-        </div>
-      ) : null}
+      <Container>
+        <div className="editorial-paper-card relative rounded-2xl md:rounded-3xl px-5 py-8 sm:px-8 sm:py-10 md:px-11 md:py-12 overflow-hidden">
+          {/* Optional Background Animated SVG Graphic */}
+          {backgroundGraphic ? (
+            <div className="pointer-events-none select-none absolute inset-0 z-0 overflow-hidden opacity-45" aria-hidden="true">
+              {backgroundGraphic}
+            </div>
+          ) : null}
 
-      {/* Swiss Architectural Corner Brackets (┌ ─ ┐ and └ ─ ┘) */}
-      {framed ? (
-        <div className="pointer-events-none select-none" aria-hidden="true">
-          <span className="absolute top-2.5 left-4 font-mono text-[11px] font-bold text-accent/60">
-            ┌
-          </span>
-          <span className="absolute top-2.5 right-4 font-mono text-[11px] font-bold text-accent/60">
-            ┐
-          </span>
-          <span className="absolute bottom-2.5 left-4 font-mono text-[11px] font-bold text-accent/60">
-            └
-          </span>
-          <span className="absolute bottom-2.5 right-4 font-mono text-[11px] font-bold text-accent/60">
-            ┘
-          </span>
-        </div>
-      ) : null}
+          {/* Editorial Cross-Grid Accent */}
+          {framed ? (
+            <div className="pointer-events-none select-none absolute top-5 right-6 hidden sm:grid editorial-cross-grid z-1" aria-hidden="true">
+              <span>×</span><span>×</span><span>×</span><span>×</span><span>×</span><span>×</span>
+              <span>×</span><span>×</span><span>×</span><span>×</span><span>×</span><span>×</span>
+            </div>
+          ) : null}
 
-      {topDivider ? (
-        <Container>
-          <HairlineDivider marks index={index} eyebrow={eyebrow} />
-        </Container>
-      ) : null}
+          {topDivider ? (
+            <div className="relative z-1 mb-6">
+              <HairlineDivider marks index={index} eyebrow={eyebrow} />
+            </div>
+          ) : null}
 
-      <Container className="relative z-1 studio-section-spacing" data-cms-section-content="true">
+          <div className="relative z-1" data-cms-section-content="true">
         {layout === 'asymmetric' && hasHeader ? (
           <EditorialGrid className="items-start">
             <GridCell
@@ -117,9 +108,16 @@ export function StudioSection({
                 {eyebrow ? <Eyebrow index={index}>{eyebrow}</Eyebrow> : null}
               </div>
               {title ? (
-                <Heading as="h2" size="h2" id={headingId}>
-                  {title}
-                </Heading>
+                <div className="space-y-0.5">
+                  {eyebrow ? (
+                    <span className="editorial-script block text-xl sm:text-2xl leading-none">
+                      {eyebrow.toLowerCase()}
+                    </span>
+                  ) : null}
+                  <Heading as="h2" size="h2" id={headingId}>
+                    {title}
+                  </Heading>
+                </div>
               ) : null}
               {description ? (
                 <p className="studio-type-body text-ink-muted max-w-[38ch] text-pretty">
@@ -152,9 +150,16 @@ export function StudioSection({
                   ) : null}
                 </div>
                 {title ? (
-                  <Heading as="h2" size="h1" id={headingId}>
-                    {title}
-                  </Heading>
+                  <div className="space-y-0.5">
+                    {eyebrow ? (
+                      <span className="editorial-script block text-xl sm:text-2xl leading-none">
+                        {eyebrow.toLowerCase()}
+                      </span>
+                    ) : null}
+                    <Heading as="h2" size="h1" id={headingId}>
+                      {title}
+                    </Heading>
+                  </div>
                 ) : null}
               </GridCell>
               <GridCell
@@ -187,9 +192,16 @@ export function StudioSection({
                 {eyebrow ? <Eyebrow index={index}>{eyebrow}</Eyebrow> : null}
               </div>
               {title ? (
-                <Heading as="h2" size="h1" id={headingId}>
-                  {title}
-                </Heading>
+                <div className="space-y-0.5">
+                  {eyebrow ? (
+                    <span className="editorial-script block text-xl sm:text-2xl leading-none">
+                      {eyebrow.toLowerCase()}
+                    </span>
+                  ) : null}
+                  <Heading as="h2" size="h1" id={headingId}>
+                    {title}
+                  </Heading>
+                </div>
               ) : null}
               {description ? (
                 <p className="studio-type-body text-ink-muted max-w-[54ch] text-pretty">
@@ -203,6 +215,8 @@ export function StudioSection({
         ) : null}
 
         {!hasHeader ? children : null}
+          </div>
+        </div>
       </Container>
     </section>
   );

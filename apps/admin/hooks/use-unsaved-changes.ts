@@ -1,5 +1,5 @@
 import { useCallback, useEffect } from 'react';
-import { Alert, BackHandler } from 'react-native';
+import { Alert, BackHandler, Platform } from 'react-native';
 
 /**
  * Protects mobile editor screens against accidental data loss on Android hardware back
@@ -28,6 +28,10 @@ export function useUnsavedChangesGuard(isDirty: boolean, onConfirmLeave: () => v
 
   useEffect(() => {
     if (!isDirty) {
+      return undefined;
+    }
+
+    if (Platform.OS === 'web') {
       return undefined;
     }
 

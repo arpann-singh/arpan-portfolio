@@ -1,19 +1,25 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import QRCode from 'qrcode';
 import {
   ArrowLeft,
   Check,
   Copy,
   Download,
   ExternalLink,
+  FileText,
   Globe,
+  Image as ImageIcon,
   Mail,
   MapPin,
   Phone,
   Printer,
+  QrCode,
   Sparkles,
+  User,
+  Wrench,
 } from 'lucide-react';
 import type {
   EducationContent,
@@ -23,6 +29,14 @@ import type {
   SkillContent,
 } from '@studio/shared-types';
 import type { ResolvedSiteShell } from '@/lib/site-defaults';
+import { CardMaker } from '@/features/cv/card-maker';
+import { ResumeBuilder } from '@/features/cv/resume-builder';
+import {
+  exportCvToDocx,
+  exportElementToPdf,
+  exportElementToPng,
+  type CvExportData,
+} from '@/features/cv/export-utils';
 
 function formatYm(ym?: string | null): string {
   if (!ym) return 'Present';
@@ -61,11 +75,43 @@ export interface CvViewProps {
   skills: PublishedItem<SkillContent>[];
   experience: PublishedItem<ExperienceContent>[];
   education: PublishedItem<EducationContent>[];
+  artworksCount?: number;
+  photosCount?: number;
+  collectionsCount?: number;
 }
 
-export function CvView({ shell, projects, skills, experience, education }: CvViewProps) {
+export function CvView({
+  shell,
+  projects,
+  skills,
+  experience,
+  education,
+  artworksCount = 22,
+  photosCount = 37,
+  collectionsCount = 3,
+}: CvViewProps) {
   const { profile } = shell;
   const [copied, setCopied] = useState(false);
+  const [activeTab, setActiveTab] = useState<'cv' | 'resume' | 'builder' | 'card'>('cv');
+  const [withPhoto, setWithPhoto] = useState<boolean>(true);
+  const [busyFormat, setBusyFormat] = useState<'png' | 'pdf' | 'docx' | null>(null);
+  const [cvQrUrl, setCvQrUrl] = useState<string>('');
+  const cvArticleRef = useRef<HTMLElement | null>(null);
+  const portraitSrc = profile.portrait?.url || '/images/creator-portrait.jpg';
+
+  useEffect(() => {
+    let active = true;
+    void QRCode.toDataURL('https://arpan.page', { width: 180, margin: 1, errorCorrectionLevel: 'M' })
+      .then((url) => {
+        if (active) setCvQrUrl(url);
+      })
+      .catch(() => {
+        if (active) setCvQrUrl('');
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handlePrint = () => {
     if (typeof window !== 'undefined') {
@@ -77,7 +123,7 @@ export function CvView({ shell, projects, skills, experience, education }: CvVie
     const lines = [
       `# ${profile.displayName || 'Arpan Singh'}`,
       `${profile.roleTitle || 'Full-Stack & Flutter Engineer · Cloud & AI Systems · Creative Tech Lead'}`,
-      `Location: ${profile.location || 'Bhilai, Chhattisgarh, India'} | Email: ${profile.publicEmail || 'arpans7@outlook.in'} | Phone: +91 79877 55520`,
+      `Location: ${profile.location || 'Bhilai, Chhattisgarh'} | Email: ${profile.publicEmail || 'arpans7@outlook.in'} | Phone: +91 79877 55520`,
       `Portfolio: https://arpansingh.studio | GitHub: https://github.com/arpans7 | LinkedIn: https://linkedin.com/in/arpan-singh`,
       '',
       '## SUMMARY',
@@ -121,6 +167,83 @@ export function CvView({ shell, projects, skills, experience, education }: CvVie
     {}
   );
 
+  const structuredCvData: CvExportData = useMemo(
+    () => ({
+      docKind: activeTab === 'resume' ? 'resume' : 'cv',
+      includePhoto: withPhoto,
+      photoUrl: portraitSrc,
+      name: profile.displayName || 'Arpan Singh',
+      role:
+        profile.roleTitle ||
+        'Full-Stack & Flutter Engineer · Cloud & AI Systems · Creative Tech Lead',
+      location: profile.location || 'Bhilai, Chhattisgarh',
+      email: profile.publicEmail || 'arpans7@outlook.in',
+      phone: '+91 79877 55520',
+      website: 'https://arpan.page',
+      github: 'https://github.com/arpann-singh',
+      linkedin: 'https://linkedin.com/in/arpan-singh',
+      summary:
+        profile.shortBio ||
+        'Full-Stack and mobile engineer with hands-on expertise across Flutter, Next.js, TypeScript, Cloud Firestore, Python automation, and computer vision. Active tech lead in creative content initiatives, hackathons, and developer conferences.',
+      creativePractice: `Curated ${artworksCount} Graphic Design works (DevFest Raipur 2026 identity, Samvid 2026 key visuals) and ${photosCount} concert & documentary photographs across ${collectionsCount} collections at SSTC Bhilai.`,
+      education: education.map((edu) => ({
+        qualification: edu.qualification,
+        institution: edu.institution,
+        period: `${formatYm(edu.startDate)} – ${formatYm(edu.endDate)}`,
+        ...(edu.field ? { field: edu.field } : {}),
+      })),
+      skills: Object.entries(skillsByGroup).map(([group, items]) => ({
+        group,
+        items: items.map((s) => s.name),
+      })),
+      projects: projects.map((p) => ({
+        title: p.title,
+        year: String(p.year),
+        summary: p.summary,
+        tech: p.tools.slice(0, 4).join(', '),
+      })),
+      experience: experience.map((exp) => ({
+        role: exp.role,
+        organization: exp.organization,
+        period: `${formatYm(exp.startDate)} – ${formatYm(exp.endDate)}`,
+        ...(exp.location ? { location: exp.location } : {}),
+        ...(exp.summary ? { summary: exp.summary } : {}),
+      })),
+    }),
+    [
+      activeTab,
+      withPhoto,
+      portraitSrc,
+      profile,
+      artworksCount,
+      photosCount,
+      collectionsCount,
+      education,
+      skillsByGroup,
+      projects,
+      experience,
+    ],
+  );
+
+  const handleDirectExport = async (format: 'png' | 'pdf' | 'docx') => {
+    if (busyFormat) return;
+    setBusyFormat(format);
+    try {
+      const kindSlug = activeTab === 'resume' ? 'resume' : 'cv';
+      const photoSlug = withPhoto ? 'with-photo' : 'no-photo';
+      const slug = `${structuredCvData.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'arpan'}-${kindSlug}-${photoSlug}`;
+      if (format === 'png' && cvArticleRef.current) {
+        await exportElementToPng(cvArticleRef.current, `${slug}.png`);
+      } else if (format === 'pdf' && cvArticleRef.current) {
+        await exportElementToPdf(cvArticleRef.current, `${slug}.pdf`, 'a4');
+      } else if (format === 'docx') {
+        await exportCvToDocx(structuredCvData, `${slug}.docx`);
+      }
+    } finally {
+      setBusyFormat(null);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-canvas text-ink selection:bg-accent/20">
       {/* Non-Printable Floating Swiss Action Toolbar */}
@@ -128,70 +251,205 @@ export function CvView({ shell, projects, skills, experience, education }: CvVie
         aria-label="Resume Actions"
         className="print:hidden sticky top-0 z-50 border-b border-hairline/80 bg-canvas/90 backdrop-blur-md py-3 px-4 sm:px-8"
       >
-        <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 text-ink/70 hover:text-ink transition-colors font-medium"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>← Back to Portfolio</span>
-          </Link>
-
-          <div className="flex items-center gap-2.5">
-            <span className="hidden sm:inline-block text-ink/50 text-[11px]">
-              [ FORMAT: DIN A4 / US-LETTER · SWISS DRAFTING ]
-            </span>
-
-            <button
-              type="button"
-              onClick={handleCopyMarkdown}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface/60 px-3 py-1.5 text-xs text-ink hover:border-accent hover:text-accent transition-all shadow-sm"
+        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
+          <div className="flex items-center gap-3">
+            <Link
+              href="/"
+              className="inline-flex min-h-10 items-center gap-2 text-ink/70 hover:text-ink transition-colors font-medium"
             >
-              {copied ? (
-                <>
-                  <Check className="h-3.5 w-3.5 text-emerald-500" />
-                  <span className="text-emerald-500 font-semibold">Copied Markdown</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3.5 w-3.5" />
-                  <span>Copy Markdown</span>
-                </>
-              )}
-            </button>
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Portfolio</span>
+            </Link>
 
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-ink text-canvas px-4 py-1.5 text-xs font-semibold hover:opacity-90 transition-all shadow-md active:scale-95"
-            >
-              <Printer className="h-3.5 w-3.5" />
-              <span>Print / Save as PDF</span>
-            </button>
+            <div className="inline-flex flex-wrap rounded-full border border-hairline bg-surface p-1 gap-1">
+              <button
+                type="button"
+                onClick={() => setActiveTab('cv')}
+                className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 py-1 text-[11px] uppercase cursor-pointer transition-colors ${
+                  activeTab === 'cv' ? 'bg-ink text-canvas font-semibold' : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                <FileText className="h-3 w-3" aria-hidden="true" />
+                <span>My CV</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('resume')}
+                className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 py-1 text-[11px] uppercase cursor-pointer transition-colors ${
+                  activeTab === 'resume'
+                    ? 'bg-ink text-canvas font-semibold'
+                    : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                <span>My Resume</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('builder')}
+                className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 py-1 text-[11px] uppercase cursor-pointer transition-colors ${
+                  activeTab === 'builder'
+                    ? 'bg-ink text-canvas font-semibold'
+                    : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                <Wrench className="h-3 w-3" aria-hidden="true" />
+                <span>Builder</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('card')}
+                className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 py-1 text-[11px] uppercase cursor-pointer transition-colors ${
+                  activeTab === 'card' ? 'bg-ink text-canvas font-semibold' : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                <QrCode className="h-3 w-3" aria-hidden="true" />
+                <span>Card Maker</span>
+              </button>
+            </div>
           </div>
+
+          {activeTab === 'cv' || activeTab === 'resume' ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setWithPhoto((p) => !p)}
+                className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] uppercase transition-all cursor-pointer ${
+                  withPhoto
+                    ? 'border-accent bg-accent/15 text-accent font-semibold'
+                    : 'border-hairline bg-surface/60 text-ink-muted hover:text-ink'
+                }`}
+              >
+                <User className="h-3.5 w-3.5" />
+                <span>{withPhoto ? 'With Photo' : 'No Photo'}</span>
+              </button>
+              <button
+                type="button"
+                disabled={busyFormat !== null}
+                onClick={() => void handleDirectExport('png')}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-hairline bg-surface/60 px-2.5 py-1.5 text-xs text-ink hover:border-accent hover:text-accent transition-all cursor-pointer"
+              >
+                <ImageIcon className="h-3.5 w-3.5" />
+                <span>{busyFormat === 'png' ? '...' : 'PNG'}</span>
+              </button>
+              <button
+                type="button"
+                disabled={busyFormat !== null}
+                onClick={() => void handleDirectExport('pdf')}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-hairline bg-surface/60 px-2.5 py-1.5 text-xs text-ink hover:border-accent hover:text-accent transition-all cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>{busyFormat === 'pdf' ? '...' : 'PDF'}</span>
+              </button>
+              <button
+                type="button"
+                disabled={busyFormat !== null}
+                onClick={() => void handleDirectExport('docx')}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-hairline bg-surface/60 px-2.5 py-1.5 text-xs text-ink hover:border-accent hover:text-accent transition-all cursor-pointer"
+              >
+                <FileText className="h-3.5 w-3.5" />
+                <span>{busyFormat === 'docx' ? '...' : 'DOCX'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleCopyMarkdown}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-hairline bg-surface/60 px-2.5 py-1.5 text-xs text-ink hover:border-accent hover:text-accent transition-all cursor-pointer"
+              >
+                {copied ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-emerald-500" />
+                    <span className="text-emerald-500 font-semibold">Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" />
+                    <span>MD</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={handlePrint}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-ink text-canvas px-3.5 py-1.5 text-xs font-semibold hover:opacity-90 transition-all shadow-md cursor-pointer"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                <span>Print</span>
+              </button>
+            </div>
+          ) : null}
         </div>
       </nav>
 
-      {/* Main Resume Sheet Container */}
-      <main className="max-w-5xl mx-auto px-4 sm:px-8 py-8 sm:py-12 print:p-0 print:m-0 print:max-w-none">
-        <article className="border border-hairline/80 print:border-none bg-canvas p-8 sm:p-14 shadow-xl print:shadow-none space-y-10">
+      {/* Main Container */}
+      <main className="max-w-6xl mx-auto px-4 sm:px-8 py-6 sm:py-10 print:p-0 print:m-0 print:max-w-none">
+        {activeTab === 'card' ? (
+          <CardMaker
+            initialData={{
+              name: profile.displayName || 'Arpan Singh',
+              role:
+                profile.roleTitle ||
+                'Full-Stack & Flutter Engineer · Creative Systems Architect',
+              tagline: 'Building tactile interfaces, audio engines & real-time web systems.',
+              email: profile.publicEmail || 'arpans7@outlook.in',
+              phone: '+91 79877 55520',
+              location: profile.location || 'Bhilai, Chhattisgarh',
+              qrUrl: 'https://arpan.page',
+              badge: 'ARPAN STUDIO · 2026',
+            }}
+          />
+        ) : activeTab === 'builder' ? (
+          <ResumeBuilder initialData={structuredCvData} />
+        ) : (
+        <article
+          ref={cvArticleRef}
+          className="editorial-paper-card max-w-[794px] mx-auto min-h-[1060px] rounded-xl print:rounded-none print:border-none p-7 sm:p-12 print:shadow-none space-y-8"
+        >
           {/* Header Block: Monolithic Swiss Typography */}
           <header className="border-b-2 border-ink pb-6 space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
-              <div>
-                <span className="text-[10px] font-mono tracking-widest uppercase text-accent font-semibold block mb-1">
-                  CURRICULUM VITAE · SPECIMEN 2026
-                </span>
-                <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight uppercase leading-none font-sans">
-                  {profile.displayName || 'Arpan Singh'}
-                </h1>
+            <div className="editorial-year-rule mb-2 print:hidden">
+              <span>2022 — 2026</span>
+            </div>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-4">
+                {withPhoto ? (
+                  <div className="h-24 w-20 sm:h-28 sm:w-24 rounded-xl overflow-hidden border border-ink/20 bg-surface shrink-0">
+                    <img
+                      src={portraitSrc}
+                      alt={profile.displayName || 'Arpan Singh'}
+                      className="h-full w-full object-cover block"
+                    />
+                  </div>
+                ) : null}
+                <div>
+                  <span className="text-[10px] font-mono tracking-widest uppercase text-accent font-semibold block mb-1">
+                    {activeTab === 'resume'
+                      ? 'EXECUTIVE RESUME · 1-PAGE ATS SPECIMEN'
+                      : 'CURRICULUM VITAE · COMPLETE DOSSIER 2026'}
+                  </span>
+                  <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight uppercase leading-none font-sans">
+                    {profile.displayName || 'Arpan Singh'}
+                  </h1>
+                </div>
               </div>
 
-              <div className="text-right text-xs font-mono text-ink/80 space-y-0.5">
-                <span className="block font-semibold text-ink">
-                  {profile.roleTitle || 'Full-Stack & Flutter Engineer · Cloud Systems'}
-                </span>
-                <span className="block text-ink/60">B.Tech Information Technology (2023–2027)</span>
+              <div className="flex items-center gap-4">
+                <div className="sm:text-right text-xs font-mono text-ink/80 space-y-0.5">
+                  <span className="block font-semibold text-ink">
+                    {profile.roleTitle || 'Full-Stack & Flutter Engineer · Cloud Systems'}
+                  </span>
+                  <span className="block text-ink/60">
+                    {education[0]
+                      ? `${education[0].qualification}${education[0].field ? ` · ${education[0].field}` : ''} (${formatYm(education[0].startDate)}–${formatYm(education[0].endDate)})`
+                      : 'Systems & Product Engineering'}
+                  </span>
+                </div>
+                {cvQrUrl ? (
+                  <div className="rounded-xl bg-white p-1.5 border border-hairline shrink-0">
+                    <img src={cvQrUrl} alt="arpan.page QR" className="h-14 w-14 block" />
+                  </div>
+                ) : null}
               </div>
             </div>
 
@@ -199,7 +457,7 @@ export function CvView({ shell, projects, skills, experience, education }: CvVie
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 pt-3 text-xs font-mono text-ink/75 border-t border-hairline/70">
               <span className="inline-flex items-center gap-1.5">
                 <MapPin className="h-3 w-3 text-accent" />
-                <span>{profile.location || 'Bhilai, Chhattisgarh, India'}</span>
+                <span>{profile.location || 'Bhilai, Chhattisgarh'}</span>
               </span>
 
               <a
@@ -240,7 +498,7 @@ export function CvView({ shell, projects, skills, experience, education }: CvVie
 
               <span className="inline-flex items-center gap-1.5 text-accent font-medium">
                 <Globe className="h-3 w-3" />
-                <span>arpansingh.studio</span>
+                <span>arpan.page</span>
               </span>
             </div>
           </header>
@@ -341,7 +599,7 @@ export function CvView({ shell, projects, skills, experience, education }: CvVie
                 </h2>
 
                 <div className="space-y-4">
-                  {projects.slice(0, 5).map((project) => (
+                  {(activeTab === 'resume' ? projects.slice(0, 4) : projects).map((project) => (
                     <div
                       key={project.id}
                       className="border-l-2 border-hairline pl-3 space-y-1 break-inside-avoid"
@@ -416,6 +674,21 @@ export function CvView({ shell, projects, skills, experience, education }: CvVie
                   ))}
                 </div>
               </section>
+
+              {activeTab === 'cv' ? (
+                <section className="space-y-2 border-t border-hairline/70 pt-4">
+                  <h2 className="text-xs font-mono uppercase tracking-wider text-ink/50 font-bold border-b border-hairline pb-1">
+                    06 // Creative Practice & Exhibitions
+                  </h2>
+                  <p className="text-xs text-ink/85 leading-relaxed">
+                    <strong>{artworksCount} Graphic Design Works</strong> (DevFest Raipur 2026 visual
+                    identity & speaker series, Samvid 2026 cultural posters) ·{' '}
+                    <strong>{photosCount} Concert & Documentary Photographs</strong> across{' '}
+                    <strong>{collectionsCount} curated series</strong> (Outstation Live, Dev Negi
+                    Live, Samvid Monochrome).
+                  </p>
+                </section>
+              ) : null}
             </div>
           </div>
 
@@ -425,6 +698,7 @@ export function CvView({ shell, projects, skills, experience, education }: CvVie
             <span>VERIFIED PORTFOLIO · HTTPS://ARPARSINGH.STUDIO</span>
           </footer>
         </article>
+        )}
       </main>
 
       {/* Embedded Print Styling */}

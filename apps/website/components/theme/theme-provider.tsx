@@ -37,8 +37,8 @@ export interface ThemeProviderProps {
 }
 
 export function ThemeProvider({ tokens, children }: ThemeProviderProps) {
-  const [preference, setPreferenceState] = useState<ThemePreference>('system');
-  const [resolvedTheme, setResolvedTheme] = useState<ThemeMode>('dark');
+  const [preference, setPreferenceState] = useState<ThemePreference>('light');
+  const [resolvedTheme, setResolvedTheme] = useState<ThemeMode>('light');
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)');
@@ -50,7 +50,7 @@ export function ThemeProvider({ tokens, children }: ThemeProviderProps) {
       } catch {
         stored = null;
       }
-      const pref = parseThemePreference(stored);
+      const pref = stored ? parseThemePreference(stored) : 'light';
       const mode = resolveThemeMode(pref, media.matches);
       setPreferenceState(pref);
       setResolvedTheme(mode);

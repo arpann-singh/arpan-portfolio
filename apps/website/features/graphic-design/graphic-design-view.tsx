@@ -7,7 +7,6 @@ import {
   type ArtworkKind,
   type PublishedItem,
 } from '@studio/shared-types';
-import { RevealBlock } from '@/animations/animated-text';
 import { Container } from '@/components/layout/container';
 import { EditorialGrid, GridCell } from '@/components/layout/editorial-grid';
 import { HairlineDivider } from '@/components/layout/hairline-divider';
@@ -43,6 +42,7 @@ export interface GraphicDesignViewProps {
 
 export function GraphicDesignView({ artworks }: GraphicDesignViewProps) {
   const [selectedKind, setSelectedKind] = useState<'all' | ArtworkKind>('all');
+  const [viewMode, setViewMode] = useState<'gallery' | 'contact'>('gallery');
   const [activeSlideIndex, setActiveSlideIndex] = useState<number | null>(null);
 
   const kindCounts = useMemo(() => {
@@ -105,11 +105,11 @@ export function GraphicDesignView({ artworks }: GraphicDesignViewProps) {
   const slideIndexById = useMemo(() => new Map(slides.map((s, idx) => [s.id, idx])), [slides]);
 
   return (
-    <div className="pb-16">
-      <section className="pt-12 pb-10 md:pt-20 md:pb-14">
-        <Container className="space-y-8">
+    <div className="pb-12 md:pb-16">
+      <section className="pt-8 pb-6 md:pt-16 md:pb-12">
+        <Container className="space-y-6 md:space-y-8">
           <EditorialGrid className="items-end">
-            <GridCell mobile={4} tablet={8} desktop={8} className="space-y-5">
+            <GridCell mobile={4} tablet={8} desktop={8} className="space-y-4 md:space-y-5">
               <Eyebrow index="02" withRule>
                 Graphic Design Archive
               </Eyebrow>
@@ -131,7 +131,7 @@ export function GraphicDesignView({ artworks }: GraphicDesignViewProps) {
           <div
             role="toolbar"
             aria-label="Filter graphic design archive"
-            className="flex flex-wrap items-center gap-2.5 pt-2"
+            className="flex flex-nowrap sm:flex-wrap items-center gap-2 sm:gap-2.5 overflow-x-auto no-scrollbar pb-1 pt-1"
           >
             <FilterPill
               active={selectedKind === 'all'}
@@ -193,17 +193,52 @@ export function GraphicDesignView({ artworks }: GraphicDesignViewProps) {
               }
             />
           ) : (
-            <div className="columns-1 md:columns-2 lg:columns-3 gap-6 space-y-6">
-              {filteredArtworks.map((artwork, idx) => {
-                const slideIdx = slideIndexById.get(artwork.id);
-
-                return (
-                  <RevealBlock
-                    key={artwork.id}
-                    delay={(idx % 3) * 0.05}
-                    className="break-inside-avoid"
+            <div className="space-y-5 md:space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-4">
+                <span className="studio-type-mono text-xs uppercase text-ink-muted">
+                  Drafting Board · {filteredArtworks.length} Print Sheets
+                </span>
+                <div className="inline-flex rounded-full border border-hairline bg-surface p-1">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('gallery')}
+                    className={`rounded-full px-3 py-1 sm:px-3.5 studio-type-mono text-[11px] uppercase transition-colors cursor-pointer ${
+                      viewMode === 'gallery' ? 'bg-ink text-canvas font-semibold' : 'text-ink-muted hover:text-ink'
+                    }`}
                   >
-                    <article className="group rounded-studio-lg border border-hairline bg-surface p-3.5 transition-colors hover:border-ink/40">
+                    Gallery View
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('contact')}
+                    className={`rounded-full px-3 py-1 sm:px-3.5 studio-type-mono text-[11px] uppercase transition-colors cursor-pointer ${
+                      viewMode === 'contact' ? 'bg-ink text-canvas font-semibold' : 'text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    Contact Sheet
+                  </button>
+                </div>
+              </div>
+
+              <div
+                className={
+                  viewMode === 'contact'
+                    ? 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5'
+                    : 'columns-1 sm:columns-2 lg:columns-3 gap-4 sm:gap-6 space-y-4 sm:space-y-6'
+                }
+              >
+                {filteredArtworks.map((artwork, idx) => {
+                  const slideIdx = slideIndexById.get(artwork.id);
+
+                  return (
+                    <article
+                      key={artwork.id}
+                      className="break-inside-avoid editorial-paper-card editorial-paper-interactive group relative rounded-2xl p-2.5 sm:p-3.5"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -top-1.5 left-1/2 -translate-x-1/2 h-3 w-12 rounded-sm bg-ink/10 border border-hairline/70"
+                      />
                       <button
                         type="button"
                         disabled={slideIdx === undefined}
@@ -217,16 +252,21 @@ export function GraphicDesignView({ artworks }: GraphicDesignViewProps) {
                       >
                         <ArtworkFrame
                           image={artwork.image}
-                          aspect="intrinsic"
+                          aspect={viewMode === 'contact' ? '4/5' : 'intrinsic'}
+                          priority={idx < 3}
                           placeholderLabel={artwork.title}
-                          sizes="(min-width: 1024px) 32vw, (min-width: 768px) 48vw, 100vw"
+                          sizes={
+                            viewMode === 'contact'
+                              ? '(min-width: 1024px) 24vw, (min-width: 640px) 32vw, 48vw'
+                              : '(min-width: 1024px) 32vw, (min-width: 640px) 48vw, 100vw'
+                          }
                         />
                       </button>
 
-                      <div className="mt-3.5 space-y-2 px-1 pb-1">
+                      <div className="mt-3 space-y-1.5 sm:space-y-2 px-1 pb-1">
                         <div className="flex items-center justify-between gap-2 studio-type-mono uppercase text-ink-muted">
-                          <span className="text-accent">{ARTWORK_KIND_LABELS[artwork.kind]}</span>
-                          {artwork.year ? <span>{artwork.year}</span> : null}
+                          <span className="text-accent truncate">{ARTWORK_KIND_LABELS[artwork.kind]}</span>
+                          <span className="shrink-0">{artwork.year ? `${artwork.year} · ` : ''}A2</span>
                         </div>
 
                         <h2 className="studio-type-h4 font-medium text-ink">{artwork.title}</h2>
@@ -246,9 +286,9 @@ export function GraphicDesignView({ artworks }: GraphicDesignViewProps) {
                         ) : null}
                       </div>
                     </article>
-                  </RevealBlock>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           )}
         </Container>

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import '@/styles/arhym.css';
 
@@ -192,9 +193,9 @@ export function ArhymView() {
     const isMobile = window.matchMedia('(max-width: 768px)').matches;
     const particleCount = isMobile ? 22 : 52;
     const colors = [
-      'rgba(255,255,255,0.42)',
-      'rgba(214,195,165,0.45)',
-      'rgba(52,184,100,0.32)',
+      'rgba(56, 30, 36, 0.22)',
+      'rgba(194, 123, 118, 0.34)',
+      'rgba(47, 168, 79, 0.24)',
     ];
     const particles = Array.from({ length: particleCount }, (_, i) => ({
       x: Math.random(),
@@ -232,19 +233,45 @@ export function ArhymView() {
 
     const loop = () => {
       if (!document.hidden) {
+        const isDark = document.documentElement.dataset.theme === 'dark';
         t += 0.024;
         ctx.clearRect(0, 0, w, h);
-        for (const p of particles) {
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i]!;
           p.y -= p.vy;
           if (p.y < -0.02) p.y = 1.02;
           ctx.beginPath();
           ctx.arc(p.x * w, p.y * h, p.r, 0, Math.PI * 2);
-          ctx.fillStyle = p.c;
+          ctx.fillStyle = isDark
+            ? i % 3 === 0
+              ? 'rgba(255, 255, 255, 0.42)'
+              : i % 3 === 1
+                ? 'rgba(214, 195, 165, 0.45)'
+                : 'rgba(52, 184, 100, 0.32)'
+            : p.c;
           ctx.fill();
         }
-        drawWave(28, 0.0032, 1.05, 'rgba(255, 255, 255, 0.16)', h * 0.72);
-        drawWave(22, 0.0046, -0.85, 'rgba(214, 195, 165, 0.18)', h * 0.77);
-        drawWave(16, 0.0062, 1.25, 'rgba(52, 184, 100, 0.12)', h * 0.82);
+        drawWave(
+          28,
+          0.0032,
+          1.05,
+          isDark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(56, 30, 36, 0.10)',
+          h * 0.72,
+        );
+        drawWave(
+          22,
+          0.0046,
+          -0.85,
+          isDark ? 'rgba(214, 195, 165, 0.18)' : 'rgba(194, 123, 118, 0.18)',
+          h * 0.77,
+        );
+        drawWave(
+          16,
+          0.0062,
+          1.25,
+          isDark ? 'rgba(52, 184, 100, 0.12)' : 'rgba(47, 168, 79, 0.12)',
+          h * 0.82,
+        );
       }
       rafId = requestAnimationFrame(loop);
     };
@@ -273,13 +300,14 @@ export function ArhymView() {
     let rafId = 0;
 
     const renderEq = () => {
+      const isDark = document.documentElement.dataset.theme === 'dark';
       phase += 0.04;
       const w = eqCanvas.width;
       const h = eqCanvas.height;
       const mid = h * 0.54;
       ctx.clearRect(0, 0, w, h);
 
-      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.strokeStyle = isDark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(56, 30, 36, 0.14)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(0, mid);
@@ -298,14 +326,24 @@ export function ArhymView() {
       });
 
       const lineGrad = ctx.createLinearGradient(0, 0, w, 0);
-      lineGrad.addColorStop(0, 'rgb(161, 161, 170)');
-      lineGrad.addColorStop(0.45, 'rgb(255, 255, 255)');
-      lineGrad.addColorStop(0.75, 'rgb(214, 195, 165)');
-      lineGrad.addColorStop(1, 'rgb(228, 228, 231)');
+      if (isDark) {
+        lineGrad.addColorStop(0, 'rgb(161, 161, 170)');
+        lineGrad.addColorStop(0.45, 'rgb(255, 255, 255)');
+        lineGrad.addColorStop(0.75, 'rgb(214, 195, 165)');
+        lineGrad.addColorStop(1, 'rgb(228, 228, 231)');
+      } else {
+        lineGrad.addColorStop(0, 'rgb(110, 86, 92)');
+        lineGrad.addColorStop(0.45, 'rgb(56, 30, 36)');
+        lineGrad.addColorStop(0.75, 'rgb(194, 123, 118)');
+        lineGrad.addColorStop(1, 'rgb(47, 168, 79)');
+      }
 
       const fillGrad = ctx.createLinearGradient(0, 20, 0, h);
-      fillGrad.addColorStop(0, 'rgba(214, 195, 165, 0.22)');
-      fillGrad.addColorStop(1, 'rgba(214, 195, 165, 0.0)');
+      fillGrad.addColorStop(
+        0,
+        isDark ? 'rgba(214, 195, 165, 0.22)' : 'rgba(194, 123, 118, 0.22)',
+      );
+      fillGrad.addColorStop(1, isDark ? 'rgba(214, 195, 165, 0.0)' : 'rgba(194, 123, 118, 0.0)');
 
       const firstPt = pts[0] ?? { x: 32, y: mid };
       const lastPt = pts[pts.length - 1] ?? { x: w - 32, y: mid };
@@ -341,7 +379,7 @@ export function ArhymView() {
       pts.forEach((p) => {
         ctx.beginPath();
         ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgb(255, 255, 255)';
+        ctx.fillStyle = isDark ? 'rgb(255, 255, 255)' : 'rgb(56, 30, 36)';
         ctx.fill();
       });
 
@@ -648,6 +686,12 @@ export function ArhymView() {
 
       {/* STAGE 1: Full-Screen Logo + Name + Tagline */}
       <section id="intro" className="intro-stage">
+        <Link
+          href="/"
+          className="arhym-btn arhym-btn-outline absolute top-4 left-4 sm:top-6 sm:left-6 z-10 !px-4 !py-2 text-xs"
+        >
+          ← Back to Portfolio
+        </Link>
         <div className="intro-content" ref={introRef}>
           <div className="intro-logo-wrap">
             <span className="halo-ring ring-1" />

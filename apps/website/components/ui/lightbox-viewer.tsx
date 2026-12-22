@@ -165,6 +165,10 @@ export function LightboxViewer({
               fill
               sizes="(min-width: 1024px) 72vw, 100vw"
               priority
+              unoptimized={
+                slide.image.url.startsWith('https://i.ibb.co/') ||
+                slide.image.url.startsWith('https://ibb.co/')
+              }
               {...(slide.image.blurDataUrl
                 ? { placeholder: 'blur' as const, blurDataURL: slide.image.blurDataUrl }
                 : {})}

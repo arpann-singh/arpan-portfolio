@@ -239,34 +239,22 @@ export function HomeView({ data }: HomeViewProps) {
                   </StudioLinkButton>
                 }
               />
-            ) : featuredProjects.length >= 2 ? (
-              <ScrollStoryRail>
-                {featuredProjects.map((project, idx) => (
-                  <ProjectCard
-                    key={project.id}
-                    project={project}
-                    categoryName={
-                      project.categoryId ? (categoryMap.get(project.categoryId) ?? null) : null
-                    }
-                    indexNumber={idx + 1}
-                    aspect="16/10"
-                    priority={idx < 2}
-                  />
-                ))}
-              </ScrollStoryRail>
             ) : (
-              <div className="max-w-3xl">
-                <ProjectCard
-                  project={featuredProjects[0]!}
-                  categoryName={
-                    featuredProjects[0]!.categoryId
-                      ? (categoryMap.get(featuredProjects[0]!.categoryId) ?? null)
-                      : null
-                  }
-                  indexNumber={1}
-                  aspect="16/10"
-                  priority
-                />
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
+                {featuredProjects.map((project, idx) => (
+                  <RevealBlock key={project.id} delay={(idx % 3) * 0.06} className="h-full">
+                    <ProjectCard
+                      project={project}
+                      categoryName={
+                        project.categoryId ? (categoryMap.get(project.categoryId) ?? null) : null
+                      }
+                      indexNumber={idx + 1}
+                      aspect="16/10"
+                      priority={idx < 3}
+                      featured={idx === 0}
+                    />
+                  </RevealBlock>
+                ))}
               </div>
             )}
           </StudioSection>
@@ -563,30 +551,38 @@ export function HomeView({ data }: HomeViewProps) {
         data-cms-section-id="hero"
         data-cms-section-index="00"
         data-cms-section-title="Hero Atelier"
-        className="pt-4 pb-8 md:pt-14 md:pb-14 relative border-b border-hairline/60 dark:border-white/10 transition-colors"
+        className="pt-4 pb-6 md:pt-8 md:pb-8 relative transition-colors"
       >
         <Container>
           <PitchBanner />
 
           {/* MOBILE SCREENS (< 1024px): Dedicated Touch-First Editorial Magazine Layout */}
-          <div className="block lg:hidden">
+          <div className="block lg:hidden editorial-paper-card rounded-2xl p-5 sm:p-7">
             <MobileHero hero={hero} profile={profile} />
           </div>
 
-          {/* DESKTOP / PC SCREENS (>= 1024px): Expansive 12-Column Swiss Asymmetric Atelier */}
-          <div className="hidden lg:block">
+          {/* DESKTOP / PC SCREENS (>= 1024px): Tactile Cream Paper Hero Card */}
+          <div className="hidden lg:block editorial-paper-card relative rounded-3xl p-10 xl:p-12 overflow-hidden">
+            <svg
+              viewBox="0 0 60 60"
+              className="pointer-events-none absolute top-0 right-0 h-14 w-14 text-ink/80"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path d="M60 0H42L60 18V0ZM60 24L36 0H28L60 32V24ZM60 40L20 0H14L60 46V40Z" />
+            </svg>
             <EditorialGrid className="items-center gap-y-12">
               <GridCell desktop={7} className="space-y-6 sm:space-y-7">
-                {/* Minimalist Editorial Status Strip */}
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <div className="inline-flex items-center gap-2.5 rounded-full border border-hairline bg-surface/90 px-3.5 py-1.5 backdrop-blur-md studio-type-mono text-xs text-ink/80 shadow-xs">
+                {/* Minimalist Editorial Masthead Bar */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-y border-hairline py-2.5 studio-type-mono text-[11px] uppercase tracking-wider text-ink-muted">
+                  <div className="flex flex-wrap items-center gap-2.5">
                     <span className="inline-block h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
                     <span
                       data-cms-field="settings.hero.availabilityText"
                       data-cms-type="text"
                       data-cms-title="Commission Availability Tag"
                       data-cms-section="Hero"
-                      className="font-semibold text-ink uppercase tracking-wider cursor-pointer"
+                      className="font-semibold text-ink cursor-pointer"
                     >
                       {hero.availabilityText || 'AVAILABLE FOR COMMISSIONS'}
                     </span>
@@ -598,9 +594,9 @@ export function HomeView({ data }: HomeViewProps) {
                       data-cms-type="text"
                       data-cms-title="Location & Studio Region"
                       data-cms-section="Profile"
-                      className="uppercase tracking-wider text-ink/90 font-medium cursor-pointer"
+                      className="text-ink/90 font-medium cursor-pointer"
                     >
-                      {profile.location || 'BHILAI, CHHATTISGARH, INDIA'}
+                      {profile.location || 'Bhilai, Chhattisgarh'}
                     </span>
                     <span className="text-hairline" aria-hidden="true">
                       /
@@ -610,7 +606,7 @@ export function HomeView({ data }: HomeViewProps) {
                     </span>
                   </div>
 
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-hairline bg-surface/90 backdrop-blur-xs studio-type-mono text-[11px] uppercase text-ink/80 tracking-wider shadow-xs">
+                  <div className="flex items-center gap-1.5">
                     <span
                       data-cms-field="settings.hero.atelierEdition"
                       data-cms-type="text"
@@ -632,24 +628,35 @@ export function HomeView({ data }: HomeViewProps) {
                     >
                       {hero.gridBadge || '12-COL SWISS'}
                     </span>
-                  </span>
+                  </div>
                 </div>
 
                 {/* Monumental Typography Headline */}
-                <div
-                  data-cms-field="settings.hero.headline"
-                  data-cms-type="text"
-                  data-cms-title="Hero Headline"
-                  data-cms-section="Hero"
-                  className="cursor-pointer"
-                >
-                  <AnimatedHeadline
-                    as="h1"
-                    size="hero"
-                    headline={hero.headline}
-                    emphasis={hero.emphasis}
-                    className="tracking-tight text-[clamp(2.35rem,4.2vw+0.5rem,4.35rem)] leading-[0.98] font-bold text-ink"
-                  />
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="editorial-cross-grid w-fit" aria-hidden="true">
+                      <span>×</span><span>×</span><span>×</span><span>×</span><span>×</span><span>×</span>
+                      <span>×</span><span>×</span><span>×</span><span>×</span><span>×</span><span>×</span>
+                    </div>
+                    <div className="editorial-year-rule flex-1 max-w-[240px]">
+                      <span>2022 — 2026</span>
+                    </div>
+                  </div>
+                  <div
+                    data-cms-field="settings.hero.headline"
+                    data-cms-type="text"
+                    data-cms-title="Hero Headline"
+                    data-cms-section="Hero"
+                    className="cursor-pointer"
+                  >
+                    <AnimatedHeadline
+                      as="h1"
+                      size="hero"
+                      headline={hero.headline}
+                      emphasis={hero.emphasis}
+                      className="tracking-tight text-[clamp(2.65rem,4.6vw+0.5rem,4.75rem)] leading-[0.95] font-bold text-ink"
+                    />
+                  </div>
                 </div>
 
                 {/* Editorial Statement */}
@@ -666,13 +673,13 @@ export function HomeView({ data }: HomeViewProps) {
                 </div>
 
                 {/* Action Buttons */}
-                <div className="flex flex-wrap items-center gap-4 pt-1">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 sm:gap-4 pt-1">
                   <div
                     data-cms-field="settings.hero.primaryCta.label"
                     data-cms-type="text"
                     data-cms-title="Hero Primary Button Label"
                     data-cms-section="Hero"
-                    className="inline-block"
+                    className="w-full sm:w-auto inline-block"
                   >
                     <StudioLinkButton
                       href={hero.primaryCta.route}
@@ -680,6 +687,7 @@ export function HomeView({ data }: HomeViewProps) {
                       size="lg"
                       magnetic
                       withArrow
+                      className="w-full sm:w-auto justify-center"
                     >
                       {hero.primaryCta.label}
                     </StudioLinkButton>
@@ -691,9 +699,14 @@ export function HomeView({ data }: HomeViewProps) {
                       data-cms-type="text"
                       data-cms-title="Hero Secondary Button Label"
                       data-cms-section="Hero"
-                      className="inline-block"
+                      className="w-full sm:w-auto inline-block"
                     >
-                      <StudioLinkButton href={hero.secondaryCta.route} tone="secondary" size="lg">
+                      <StudioLinkButton
+                        href={hero.secondaryCta.route}
+                        tone="secondary"
+                        size="lg"
+                        className="w-full sm:w-auto justify-center"
+                      >
                         {hero.secondaryCta.label}
                       </StudioLinkButton>
                     </div>
@@ -701,11 +714,35 @@ export function HomeView({ data }: HomeViewProps) {
 
                   <Link
                     href="/cv"
-                    className="inline-flex items-center gap-1.5 text-xs font-mono font-medium text-ink/75 hover:text-ink hover:underline underline-offset-4 transition-all px-2 py-2"
+                    className="inline-flex min-h-11 items-center justify-center sm:justify-start gap-1.5 text-xs font-mono font-medium text-ink/80 hover:text-ink hover:underline underline-offset-4 transition-all px-3 py-2"
                   >
                     <span>Curriculum Vitae</span>
                     <span aria-hidden="true">↗</span>
                   </Link>
+                </div>
+
+                {/* 2-Row Editorial Index Strip */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-4 border-t border-hairline">
+                  {[
+                    { idx: '01', label: 'Case Studies', href: '/work' },
+                    { idx: '02', label: 'Graphic Design', href: '/graphic-design' },
+                    { idx: '03', label: 'Photography', href: '/photography' },
+                    { idx: '04', label: 'Arhym App', href: '/arhym' },
+                  ].map((item) => (
+                    <Link
+                      key={item.idx}
+                      href={item.href}
+                      className="group flex items-center justify-between rounded-xl border border-hairline bg-surface-elevated/80 px-3 py-2 text-xs transition-all hover:border-accent/50 hover:-translate-y-0.5"
+                    >
+                      <span className="truncate font-medium text-ink">
+                        <span className="studio-type-mono text-accent mr-1.5">{item.idx}</span>
+                        {item.label}
+                      </span>
+                      <span aria-hidden="true" className="text-ink-muted group-hover:text-accent">
+                        ↗
+                      </span>
+                    </Link>
+                  ))}
                 </div>
               </GridCell>
 
@@ -783,6 +820,33 @@ export function HomeView({ data }: HomeViewProps) {
           return null;
         }
       })()}
+
+      {/* Editorial Closing Card — "THANK YOU" */}
+      <section aria-label="Closing note" className="py-12 md:py-16">
+        <Container>
+          <SurfacePanel tone="surface" padding="lg" className="text-center space-y-5">
+            <div className="flex items-center justify-between text-[11px] studio-type-mono uppercase tracking-widest text-ink-muted border-b border-hairline pb-3">
+              <span>Creative Portfolio</span>
+              <span>2022 — 2026</span>
+            </div>
+            <div className="mx-auto editorial-cross-grid w-fit pt-2" aria-hidden="true">
+              <span>×</span><span>×</span><span>×</span><span>×</span><span>×</span><span>×</span>
+              <span>×</span><span>×</span><span>×</span><span>×</span><span>×</span><span>×</span>
+            </div>
+            <div className="space-y-1">
+              <p className="editorial-script text-2xl sm:text-3xl">grateful for your time</p>
+              <h2 className="editorial-condensed text-5xl sm:text-7xl font-bold text-ink tracking-wider">
+                THANK YOU
+              </h2>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-6 pt-3 border-t border-hairline studio-type-mono text-[11px] uppercase text-ink-muted">
+              <span>{profile.displayName || 'Arpann Singh'}</span>
+              {profile.publicEmail ? <span>{profile.publicEmail}</span> : null}
+              <span>{profile.location || 'Bhilai, Chhattisgarh'}</span>
+            </div>
+          </SurfacePanel>
+        </Container>
+      </section>
     </div>
   );
 }

@@ -5,9 +5,11 @@ import { Slot, Stack, useRouter, useSegments } from 'expo-router';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CmsThemeProvider, useCmsTheme } from '@/hooks/use-cms-theme';
+import { PinLockProvider, usePinLock } from '@/hooks/use-pin-lock';
 import { AdminRuntimeProvider } from '@/hooks/use-api-client';
 import { useAdminSession } from '@/hooks/use-admin-session';
 import { FirebaseAuthProvider } from '@/hooks/use-firebase-auth';
+import { PinLockScreen } from '@/components/ui/PinLockScreen';
 
 LogBox.ignoreLogs([
   "The action 'ROUTE_NAMES_CHANGED'",
@@ -150,7 +152,7 @@ function ThemedShell(): React.JSX.Element {
       ) : (
         <FirebaseAuthProvider>
           <AdminRuntimeProvider env={envState.env}>
-            <AuthSessionGate />
+            <PinGateWrapper />
           </AdminRuntimeProvider>
         </FirebaseAuthProvider>
       )}
@@ -158,11 +160,24 @@ function ThemedShell(): React.JSX.Element {
   );
 }
 
+function PinGateWrapper(): React.JSX.Element {
+  const { ready, locked } = usePinLock();
+  if (!ready) {
+    return <LoadingScreen label="Checking Studio PIN…" />;
+  }
+  if (locked) {
+    return <PinLockScreen />;
+  }
+  return <AuthSessionGate />;
+}
+
 export default function RootLayout(): React.JSX.Element {
   return (
     <SafeAreaProvider>
       <CmsThemeProvider>
-        <ThemedShell />
+        <PinLockProvider>
+          <ThemedShell />
+        </PinLockProvider>
       </CmsThemeProvider>
     </SafeAreaProvider>
   );

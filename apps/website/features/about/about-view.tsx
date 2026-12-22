@@ -78,60 +78,82 @@ export function AboutView({
 
   return (
     <div className="pb-16">
-      {/* Studio Portrait & Introduction */}
-      <section className="pt-12 pb-12 md:pt-20 md:pb-16">
-        <Container className="space-y-10">
-          <EditorialGrid className="items-start gap-y-10">
-            <GridCell mobile={4} tablet={8} desktop={7} className="space-y-6">
-              <div className="flex flex-wrap items-center gap-4">
-                <Eyebrow index="04" withRule>
-                  About & Practice
-                </Eyebrow>
-                <AvailabilityBadge
-                  status={profile.availability.status}
-                  message={profile.availability.message}
+      {/* Studio Portrait & Introduction ("ABOUT ME" Editorial Spread) */}
+      <section className="pt-8 pb-8 md:pt-12 md:pb-12">
+        <Container>
+          <div className="editorial-paper-card rounded-2xl md:rounded-3xl p-6 sm:p-8 md:p-12 space-y-10">
+            <EditorialGrid className="items-center gap-y-10">
+              <GridCell mobile={4} tablet={8} desktop={5}>
+                <div className="editorial-window-frame">
+                  <div className="editorial-window-bar">
+                    <div className="editorial-window-dots" aria-hidden="true">
+                      <span />
+                      <span />
+                      <span />
+                    </div>
+                    <span className="studio-type-mono text-[10px] uppercase tracking-widest text-ink-muted">
+                      about me
+                    </span>
+                  </div>
+                  <div className="p-3 sm:p-4 bg-surface">
+                    <ArtworkFrame
+                      image={profile.portrait}
+                      aspect="4/5"
+                      priority
+                      placeholderLabel={profile.displayName || 'Studio Portrait'}
+                      sizes="(min-width: 1024px) 38vw, 100vw"
+                    />
+                  </div>
+                </div>
+              </GridCell>
+
+              <GridCell mobile={4} tablet={8} desktop={7} className="space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex flex-wrap items-center gap-4">
+                    <Eyebrow index="04" withRule>
+                      About &amp; Practice
+                    </Eyebrow>
+                    <AvailabilityBadge
+                      status={profile.availability.status}
+                      message={profile.availability.message}
+                    />
+                  </div>
+                  <div className="editorial-cross-grid w-fit hidden sm:grid" aria-hidden="true">
+                    <span>×</span><span>×</span><span>×</span><span>×</span><span>×</span><span>×</span>
+                    <span>×</span><span>×</span><span>×</span><span>×</span><span>×</span><span>×</span>
+                  </div>
+                </div>
+
+                <DisplayHeadline
+                  as="h1"
+                  size="h1"
+                  headline={
+                    profile.displayName.trim().length > 0
+                      ? `${profile.displayName} — ${profile.roleTitle}`
+                      : profile.roleTitle
+                  }
+                  emphasis={profile.roleTitle}
                 />
-              </div>
 
-              <DisplayHeadline
-                as="h1"
-                size="h1"
-                headline={
-                  profile.displayName.trim().length > 0
-                    ? `${profile.displayName} — ${profile.roleTitle}`
-                    : profile.roleTitle
-                }
-                emphasis={profile.roleTitle}
-              />
+                <EditorialLead className="text-ink">{profile.shortBio}</EditorialLead>
 
-              <EditorialLead className="text-ink">{profile.shortBio}</EditorialLead>
+                <FormattedText text={profile.introduction} />
 
-              <FormattedText text={profile.introduction} />
-
-              <div className="flex flex-wrap items-center gap-3 pt-2">
-                <StudioLinkButton href="/contact" tone="primary" magnetic withArrow>
-                  Collaborate
-                </StudioLinkButton>
-                {profile.resumeUrl ? (
-                  <StudioLinkButton href={profile.resumeUrl} external tone="secondary" withArrow>
-                    Curriculum Vitae
+                <div className="flex flex-wrap items-center gap-3 pt-2">
+                  <StudioLinkButton href="/contact" tone="primary" magnetic withArrow>
+                    Collaborate
                   </StudioLinkButton>
-                ) : null}
-              </div>
-            </GridCell>
+                  {profile.resumeUrl ? (
+                    <StudioLinkButton href={profile.resumeUrl} external tone="secondary" withArrow>
+                      Curriculum Vitae
+                    </StudioLinkButton>
+                  ) : null}
+                </div>
+              </GridCell>
+            </EditorialGrid>
 
-            <GridCell mobile={4} tablet={8} desktop={5}>
-              <ArtworkFrame
-                image={profile.portrait}
-                aspect="4/5"
-                priority
-                placeholderLabel={profile.displayName || 'Studio Portrait'}
-                sizes="(min-width: 1024px) 38vw, 100vw"
-              />
-            </GridCell>
-          </EditorialGrid>
-
-          <SpecList items={metaItems} columns={4} />
+            <SpecList items={metaItems} columns={4} />
+          </div>
         </Container>
       </section>
 

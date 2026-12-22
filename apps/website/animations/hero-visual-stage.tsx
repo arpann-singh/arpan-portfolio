@@ -33,15 +33,29 @@ export function HeroVisualStage({ hero, profile, className }: HeroVisualStagePro
 
   return (
     <div className={cn('relative flex flex-col items-center justify-center w-full', className)}>
-      <PolaroidCard
-        imageUrl={profile?.portrait?.url}
-        imageAlt={profile?.displayName || 'Arpann Singh'}
-        caption={profile?.displayName || 'Arpann Singh'}
-        subcaption="SX-70 · 600 FILM"
-        dateStamp="ED. 2026"
-        showTools={true}
-        allowColorToggle={true}
-      />
+      <div className="editorial-window-frame w-full max-w-[380px]">
+        <div className="editorial-window-bar">
+          <div className="editorial-window-dots" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </div>
+          <span className="studio-type-mono text-[10px] uppercase tracking-widest text-ink-muted">
+            about me
+          </span>
+        </div>
+        <div className="p-4 sm:p-5 flex justify-center bg-surface">
+          <PolaroidCard
+            imageUrl={profile?.portrait?.url}
+            imageAlt={profile?.displayName || 'Arpann Singh'}
+            caption={profile?.displayName || 'Arpann Singh'}
+            subcaption="SX-70 · 600 FILM"
+            dateStamp="ED. 2026"
+            showTools={true}
+            allowColorToggle={true}
+          />
+        </div>
+      </div>
     </div>
   );
 }

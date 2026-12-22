@@ -45,6 +45,7 @@ export function ContactView({ profile, contact }: ContactViewProps) {
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
   const [inquiryType, setInquiryType] = useState<ProjectInquiryType | null>(null);
+  const [isUrgent, setIsUrgent] = useState(false);
   const [websiteHoneypot, setWebsiteHoneypot] = useState('');
   const [formStartedAt, setFormStartedAt] = useState<number>(0);
 
@@ -228,6 +229,29 @@ export function ContactView({ profile, contact }: ContactViewProps) {
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} noValidate className="space-y-6">
+                  {/* Studio Postcard Dispatch Header + Urgent Stamp Toggle */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-4">
+                    <div>
+                      <span className="editorial-script text-xl leading-none block">
+                        studio postcard
+                      </span>
+                      <span className="studio-type-mono text-[11px] uppercase tracking-wider text-ink-muted">
+                        Direct Commission Dispatch
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsUrgent((prev) => !prev)}
+                      className={`rounded-full border px-3.5 py-1 studio-type-mono text-[10px] uppercase tracking-wider transition-all cursor-pointer ${
+                        isUrgent
+                          ? 'border-accent bg-accent/15 text-accent font-semibold'
+                          : 'border-hairline text-ink-muted hover:text-ink'
+                      }`}
+                    >
+                      {isUrgent ? '★ Stamp: Urgent' : 'Stamp: Standard'}
+                    </button>
+                  </div>
+
                   {/* Discipline selector */}
                   <fieldset className="space-y-3">
                     <legend className="studio-type-mono uppercase text-ink-muted">

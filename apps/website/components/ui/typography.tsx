@@ -96,7 +96,7 @@ export function DisplayHeadline({
         segment.emphasized ? (
           <em
             key={index}
-            className="font-editorial italic font-normal text-accent tracking-normal pr-[0.04em]"
+            className="editorial-script text-[1.12em] tracking-normal pr-[0.06em]"
           >
             {segment.text}
           </em>

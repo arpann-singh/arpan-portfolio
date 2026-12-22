@@ -24,5 +24,5 @@ export function resolveThemeMode(
  * never see a flash of the wrong colour theme. Contains zero dynamic user input.
  */
 export function buildThemeInitScriptSource(): string {
-  return `(function(){try{var k=${JSON.stringify(THEME_STORAGE_KEY)};var s=localStorage.getItem(k);var p=(s==="light"||s==="dark"||s==="system")?s:"system";var d=window.matchMedia("(prefers-color-scheme: dark)").matches;var m=p==="system"?(d?"dark":"light"):p;var r=document.documentElement;r.dataset.theme=m;r.style.colorScheme=m;}catch(_e){}})();`;
+  return `(function(){try{var k=${JSON.stringify(THEME_STORAGE_KEY)};var s=localStorage.getItem(k);var p=(s==="light"||s==="dark"||s==="system")?s:"light";var d=window.matchMedia("(prefers-color-scheme: dark)").matches;var m=p==="system"?(d?"dark":"light"):p;var r=document.documentElement;r.dataset.theme=m;r.style.colorScheme=m;}catch(_e){}})();`;
 }

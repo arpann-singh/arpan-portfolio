@@ -1,4 +1,6 @@
 import {
+  Bebas_Neue,
+  Caveat,
   Instrument_Serif,
   Inter,
   JetBrains_Mono,
@@ -9,7 +11,7 @@ import {
 
 /**
  * Self-hosted, zero-CLS font loading for both CMS-selectable typography presets
- * (`syne-inter` and `grotesk-manrope`) plus Instrument Serif and JetBrains Mono.
+ * (`syne-inter` and `grotesk-manrope`) plus Bebas Neue, Alex Brush, Instrument Serif, and JetBrains Mono.
  */
 
 const syne = Syne({
@@ -55,6 +57,20 @@ const jetbrainsMono = JetBrains_Mono({
   display: 'swap',
 });
 
+const bebasNeue = Bebas_Neue({
+  subsets: ['latin'],
+  weight: '400',
+  variable: '--font-condensed',
+  display: 'swap',
+});
+
+const caveat = Caveat({
+  subsets: ['latin'],
+  weight: ['500', '600'],
+  variable: '--font-script',
+  display: 'swap',
+});
+
 export const STUDIO_FONT_CLASSES = [
   syne.variable,
   spaceGrotesk.variable,
@@ -62,6 +78,8 @@ export const STUDIO_FONT_CLASSES = [
   manrope.variable,
   instrumentSerif.variable,
   jetbrainsMono.variable,
+  bebasNeue.variable,
+  caveat.variable,
 ].join(' ');
 
 export const NEXT_FONT_VARIABLE_MAP: Readonly<Record<string, string>> = {

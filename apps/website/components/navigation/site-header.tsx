@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -27,6 +27,7 @@ import { Container } from '@/components/layout/container';
 import { ThemeSwitcher } from '@/components/theme/theme-switcher';
 import { useStudioCli } from '@/components/cli';
 import { useGlobalMusicPlayer } from '@/components/music/global-music-player-context';
+import { StealthAdminPortal } from '@/components/navigation/stealth-admin-portal';
 import { cn } from '@/lib/cn';
 
 export interface SiteHeaderProps {
@@ -97,6 +98,7 @@ export function SiteHeader({ siteName, navigation, availability }: SiteHeaderPro
   const isMusicPlaying = unifiedPlayer.isPlaying;
   const activeSongLabel = unifiedPlayer.currentTrack?.title ?? selectedTrack?.title;
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+  const logoTapTimestampsRef = useRef<number[]>([]);
 
   const [authSession, setAuthSession] = useState<{
     spotify: { connected: true; name: string; avatarUrl?: string | undefined } | null;
@@ -106,6 +108,17 @@ export function SiteHeader({ siteName, navigation, availability }: SiteHeaderPro
   useEffect(() => {
     setMobileMoreOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    if (!mobileMoreOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileMoreOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileMoreOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -235,6 +248,17 @@ export function SiteHeader({ siteName, navigation, availability }: SiteHeaderPro
           >
             <Link
               href="/"
+              onClick={(event) => {
+                const now = Date.now();
+                const recent = logoTapTimestampsRef.current.filter((t) => now - t < 2200);
+                recent.push(now);
+                logoTapTimestampsRef.current = recent;
+                if (recent.length >= 5) {
+                  event.preventDefault();
+                  logoTapTimestampsRef.current = [];
+                  window.dispatchEvent(new CustomEvent('studio:open-stealth-admin'));
+                }
+              }}
               className="group inline-flex items-baseline gap-2 min-h-9 items-center text-ink hover:text-accent transition-colors"
             >
               <span className="font-display text-[15px] sm:text-base md:text-lg font-bold tracking-tight truncate">
@@ -305,6 +329,9 @@ export function SiteHeader({ siteName, navigation, availability }: SiteHeaderPro
               <span className="font-medium">CLI</span>
               <kbd className="hidden sm:inline-block text-[8px] px-1 py-0.2 rounded bg-surface-elevated border border-hairline text-ink-muted">⌥T</kbd>
             </button>
+            <div className="sm:hidden flex items-center">
+              <ThemeSwitcher variant="toggle" />
+            </div>
             <div
               data-cms-field="settings.hero.headerAvailabilityBadge"
               data-cms-type="text"
@@ -329,31 +356,35 @@ export function SiteHeader({ siteName, navigation, availability }: SiteHeaderPro
             className="absolute inset-0 bg-canvas/55 backdrop-blur-xs"
           />
           <div
+            id="mobile-more-drawer"
             role="dialog"
             aria-label="Studio navigation and controls"
-            className="absolute bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] left-3 right-3 mx-auto max-w-[420px] rounded-3xl border border-hairline/80 bg-surface/95 p-4 backdrop-blur-2xl shadow-[0_24px_60px_-12px_rgba(0,0,0,0.45)] space-y-4"
+            className="absolute bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] left-3 right-3 mx-auto max-w-[420px] max-h-[75dvh] overflow-y-auto no-scrollbar rounded-3xl border border-hairline/80 bg-surface/95 p-4 backdrop-blur-2xl shadow-[0_24px_60px_-12px_rgba(0,0,0,0.45)] space-y-3.5"
           >
             <div className="flex items-center justify-between border-b border-hairline/60 pb-2.5">
-              <span className="studio-type-mono text-[10px] uppercase tracking-wider font-bold text-ink-muted">
-                Studio Directory
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-accent" aria-hidden="true" />
+                <span className="studio-type-mono text-[10px] uppercase tracking-wider font-bold text-ink">
+                  Studio Index · 01–09
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={() => setMobileMoreOpen(false)}
                 aria-label="Close menu"
-                className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:text-ink hover:bg-surface-elevated cursor-pointer"
+                className="flex h-11 w-11 items-center justify-center rounded-full text-ink-muted hover:text-ink hover:bg-surface-elevated cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            {/* All Pages Grid */}
-            <div className="grid grid-cols-2 gap-2">
+            {/* Numbered Swiss Editorial Index */}
+            <div className="divide-y divide-hairline/60 rounded-2xl border border-hairline/70 bg-canvas/55 overflow-hidden">
               {[
-                ...pillItems.filter((t) => !['home', 'work', 'music'].includes(t.id)),
+                ...pillItems.filter((t) => t.id !== 'home'),
                 {
                   id: 'cv',
-                  label: 'CV / Resume',
+                  label: 'Curriculum Vitae',
                   shortLabel: 'CV',
                   route: '/cv',
                   isExternal: false,
@@ -369,26 +400,82 @@ export function SiteHeader({ siteName, navigation, availability }: SiteHeaderPro
                   isActive: isProfileActive,
                   Icon: User,
                 },
-              ].map((item) => {
+              ].map((item, idx) => {
                 const Icon = item.Icon;
+                const indexNum = String(idx + 1).padStart(2, '0');
+                const rowClass = cn(
+                  'flex items-center justify-between gap-3 min-h-11 px-3.5 py-2.5 text-sm font-medium transition-colors',
+                  item.isActive
+                    ? 'bg-ink text-canvas font-semibold'
+                    : 'text-ink hover:bg-surface-elevated/80',
+                );
+
+                if (item.isExternal) {
+                  return (
+                    <a
+                      key={item.id}
+                      href={item.route}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => setMobileMoreOpen(false)}
+                      className={rowClass}
+                    >
+                      <span className="flex items-center gap-3 min-w-0">
+                        <span
+                          className={cn(
+                            'studio-type-mono text-[10px] w-5 shrink-0',
+                            item.isActive ? 'text-canvas/75' : 'text-accent',
+                          )}
+                        >
+                          {indexNum}
+                        </span>
+                        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span className="truncate">{item.label}</span>
+                      </span>
+                      <ArrowUpRight className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden="true" />
+                    </a>
+                  );
+                }
+
                 return (
                   <Link
                     key={item.id}
                     href={item.route}
                     onClick={() => setMobileMoreOpen(false)}
-                    className={cn(
-                      'flex items-center gap-2.5 rounded-2xl border px-3 py-2.5 text-xs font-medium transition-colors',
-                      item.isActive
-                        ? 'border-accent bg-accent/12 text-accent font-semibold'
-                        : 'border-hairline/70 bg-canvas/60 text-ink hover:border-ink/30',
-                    )}
+                    className={rowClass}
                   >
-                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{item.label}</span>
+                    <span className="flex items-center gap-3 min-w-0">
+                      <span
+                        className={cn(
+                          'studio-type-mono text-[10px] w-5 shrink-0',
+                          item.isActive ? 'text-canvas/75' : 'text-accent',
+                        )}
+                      >
+                        {indexNum}
+                      </span>
+                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    {item.isActive ? (
+                      <span className="studio-type-mono text-[9px] uppercase tracking-wider">
+                        Active
+                      </span>
+                    ) : null}
                   </Link>
                 );
               })}
             </div>
+
+            {/* Prominent Contact Dispatch CTA */}
+            <Link
+              href="/contact"
+              onClick={() => setMobileMoreOpen(false)}
+              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-accent px-4 py-3 text-sm font-semibold text-white shadow-sm hover:opacity-95 transition-opacity"
+            >
+              <Mail className="h-4 w-4" aria-hidden="true" />
+              <span>Send Dispatch / Contact</span>
+              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
 
             {/* Quick Studio Controls: Mini-Player + CLI + 3-Way Theme */}
             <div className="space-y-2.5 border-t border-hairline/60 pt-3">
@@ -399,7 +486,7 @@ export function SiteHeader({ siteName, navigation, availability }: SiteHeaderPro
                     toggleMiniPlayer();
                     setMobileMoreOpen(false);
                   }}
-                  className="flex items-center gap-2 rounded-2xl border border-hairline/70 bg-canvas/60 px-3 py-2.5 text-left text-xs font-medium text-ink hover:border-ink/30 cursor-pointer"
+                  className="flex min-h-11 items-center gap-2 rounded-2xl border border-hairline/70 bg-canvas/60 px-3 py-2.5 text-left text-xs font-medium text-ink hover:border-ink/30 cursor-pointer"
                 >
                   <Headphones
                     className="h-4 w-4 shrink-0"
@@ -415,7 +502,7 @@ export function SiteHeader({ siteName, navigation, availability }: SiteHeaderPro
                     setMobileMoreOpen(false);
                     toggleCli();
                   }}
-                  className="flex items-center gap-2 rounded-2xl border border-hairline/70 bg-canvas/60 px-3 py-2.5 text-left text-xs font-medium text-ink hover:border-ink/30 cursor-pointer"
+                  className="flex min-h-11 items-center gap-2 rounded-2xl border border-hairline/70 bg-canvas/60 px-3 py-2.5 text-left text-xs font-medium text-ink hover:border-ink/30 cursor-pointer"
                 >
                   <Terminal className="h-4 w-4 shrink-0 text-accent" />
                   <span>Studio CLI</span>
@@ -519,27 +606,28 @@ export function SiteHeader({ siteName, navigation, availability }: SiteHeaderPro
             <span className="studio-type-mono text-[9px] uppercase leading-none">Music</span>
           </Link>
 
-          {/* 4. Contact */}
+          {/* 4. Photography */}
           <Link
-            href="/contact"
-            aria-current={pathname.startsWith('/contact') ? 'page' : undefined}
+            href="/photography"
+            aria-current={pathname.startsWith('/photography') ? 'page' : undefined}
             className={cn(
               'flex flex-col items-center justify-center gap-0.5 min-h-11 rounded-full transition-colors',
-              pathname.startsWith('/contact')
-                ? 'bg-accent text-white font-semibold'
+              pathname.startsWith('/photography')
+                ? 'bg-ink text-canvas font-semibold'
                 : 'text-ink-muted hover:text-ink',
             )}
           >
-            <Mail className="h-4 w-4" aria-hidden="true" />
-            <span className="studio-type-mono text-[9px] uppercase leading-none">Contact</span>
+            <Camera className="h-4 w-4" aria-hidden="true" />
+            <span className="studio-type-mono text-[9px] uppercase leading-none">Photo</span>
           </Link>
 
-          {/* 5. More / Studio Sheet */}
+          {/* 5. Index / Studio Sheet */}
           <button
             type="button"
             onClick={() => setMobileMoreOpen((prev) => !prev)}
             aria-expanded={mobileMoreOpen}
-            aria-label={mobileMoreOpen ? 'Close more menu' : 'Open more pages and settings'}
+            aria-controls="mobile-more-drawer"
+            aria-label={mobileMoreOpen ? 'Close studio index' : 'Open studio index and settings'}
             className={cn(
               'flex flex-col items-center justify-center gap-0.5 min-h-11 rounded-full transition-colors cursor-pointer',
               mobileMoreOpen
@@ -552,7 +640,7 @@ export function SiteHeader({ siteName, navigation, availability }: SiteHeaderPro
             ) : (
               <LayoutGrid className="h-4 w-4" aria-hidden="true" />
             )}
-            <span className="studio-type-mono text-[9px] uppercase leading-none">More</span>
+            <span className="studio-type-mono text-[9px] uppercase leading-none">Index</span>
           </button>
         </nav>
       </div>
@@ -565,7 +653,7 @@ export function SiteHeader({ siteName, navigation, availability }: SiteHeaderPro
           data-cms-title="Bottom Navigation Dock"
           data-cms-section="Navigation"
           aria-label="Studio pill navigation"
-          className="pointer-events-auto flex items-center justify-center gap-1.5 rounded-full border border-hairline/80 bg-surface/95 dark:bg-surface/90 p-1.5 backdrop-blur-2xl shadow-[0_16px_40px_-8px_rgba(0,0,0,0.22)] dark:shadow-[0_20px_50px_-8px_rgba(0,0,0,0.7)] ring-1 ring-black/5 dark:ring-white/10 transition-all duration-300 hover:border-ink/20"
+          className="pointer-events-auto flex items-center justify-center gap-1.5 rounded-full border border-ink/15 dark:border-hairline/80 bg-surface-elevated/95 dark:bg-surface/90 p-1.5 backdrop-blur-2xl shadow-[0_18px_42px_-10px_rgba(20,20,20,0.28)] dark:shadow-[0_20px_50px_-8px_rgba(0,0,0,0.7)] ring-1 ring-black/10 dark:ring-white/10 transition-all duration-300 hover:border-ink/30"
         >
           {/* Navigation Items: Icon by default, Icon + Text when active */}
           {pillItems.map((tab) => {
@@ -768,6 +856,7 @@ export function SiteHeader({ siteName, navigation, availability }: SiteHeaderPro
           </div>
         </nav>
       </div>
+      <StealthAdminPortal />
     </>
   );
 }

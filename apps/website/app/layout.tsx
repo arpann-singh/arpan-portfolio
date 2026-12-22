@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { CustomCursor } from '@/animations/custom-cursor';
 import { StudioMotionProvider } from '@/animations/motion-provider';
 import { AnimatedStudioGrid } from '@/components/ui';
+import { StudioBootReveal } from '@/components/ui/studio-boot-reveal';
 import { DraftModeBanner } from '@/components/navigation/draft-mode-banner';
 import { SiteFooter } from '@/components/navigation/site-footer';
 import { SiteHeader } from '@/components/navigation/site-header';
@@ -57,6 +58,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang="en" className={STUDIO_FONT_CLASSES} suppressHydrationWarning>
       <head>
+        <link rel="preconnect" href="https://i.ibb.co" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://i.ibb.co" />
         <ThemeInitScript />
         <ThemeStyleSheet tokens={designTokens} />
       </head>
@@ -66,6 +69,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <GlobalMusicPlayerProvider>
               <StudioMotionProvider settings={settings.animation}>
                 <SkipToContent />
+                <StudioBootReveal />
                 <AnimatedStudioGrid />
                 {preview.enabled ? <DraftModeBanner /> : null}
                 <SiteHeader

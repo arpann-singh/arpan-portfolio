@@ -9,6 +9,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
   type KeyboardTypeOptions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -47,6 +48,8 @@ export function ScreenScaffold({
   children: React.ReactNode;
 }): React.JSX.Element {
   const { md, space, type, resolvedMode, setPreference } = useCmsTheme();
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 900;
   const insets = useSafeAreaInsets();
   const scrollY = useRef(new Animated.Value(0)).current;
 
@@ -144,10 +147,17 @@ export function ScreenScaffold({
       >
         <Animated.ScrollView
           contentContainerStyle={{
-            paddingHorizontal: space[4],
-            paddingTop: space[1],
+            width: '100%',
+            maxWidth: isDesktop ? 1080 : undefined,
+            alignSelf: 'center',
+            paddingHorizontal: isDesktop ? space[6] : space[4],
+            paddingTop: isDesktop ? space[3] : space[1],
             gap: space[4],
-            paddingBottom: footerSlot ? space[8] : FLOATING_NAV_CLEARANCE + insets.bottom,
+            paddingBottom: footerSlot
+              ? space[8]
+              : isDesktop
+                ? space[8]
+                : FLOATING_NAV_CLEARANCE + insets.bottom,
           }}
           keyboardShouldPersistTaps="handled"
           scrollEventThrottle={16}

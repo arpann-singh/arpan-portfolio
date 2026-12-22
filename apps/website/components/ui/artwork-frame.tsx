@@ -30,6 +30,17 @@ export interface ArtworkFrameProps {
  * Preserves original artwork proportions when `aspect="intrinsic"` and renders an
  * architectural composition frame rather than a broken image when unpopulated.
  */
+function resolveLocalAssetUrl(url: string): string {
+  if (url.startsWith('https://arpan.page/images/')) {
+    return url.replace('https://arpan.page', '');
+  }
+  return url;
+}
+
+function isExternalCdnUrl(url: string): boolean {
+  return url.startsWith('https://i.ibb.co/') || url.startsWith('https://ibb.co/');
+}
+
 export function ArtworkFrame({
   image,
   hoverImage,
@@ -68,6 +79,9 @@ export function ArtworkFrame({
     );
   }
 
+  const resolvedSrc = resolveLocalAssetUrl(image.url);
+  const resolvedHoverSrc = hoverImage ? resolveLocalAssetUrl(hoverImage.url) : null;
+
   return (
     <div
       style={{ aspectRatio: computedAspect }}
@@ -77,11 +91,14 @@ export function ArtworkFrame({
       )}
     >
       <Image
-        src={image.url}
+        src={resolvedSrc}
         alt={image.alt}
         fill
         sizes={sizes}
         priority={priority}
+        loading={priority ? 'eager' : 'lazy'}
+        decoding="async"
+        unoptimized={isExternalCdnUrl(resolvedSrc)}
         {...(image.blurDataUrl
           ? { placeholder: 'blur' as const, blurDataURL: image.blurDataUrl }
           : {})}
@@ -91,12 +108,15 @@ export function ArtworkFrame({
         )}
       />
 
-      {hoverImage ? (
+      {hoverImage && resolvedHoverSrc ? (
         <Image
-          src={hoverImage.url}
+          src={resolvedHoverSrc}
           alt={hoverImage.alt || image.alt}
           fill
           sizes={sizes}
+          loading="lazy"
+          decoding="async"
+          unoptimized={isExternalCdnUrl(resolvedHoverSrc)}
           aria-hidden="true"
           className="object-cover opacity-0 transition-opacity duration-300 group-hover/frame:opacity-100 motion-reduce:transition-none"
         />

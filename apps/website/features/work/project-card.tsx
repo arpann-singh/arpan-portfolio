@@ -10,6 +10,7 @@ export interface ProjectCardProps {
   indexNumber: number;
   aspect?: FrameAspect | undefined;
   priority?: boolean | undefined;
+  featured?: boolean | undefined;
   className?: string | undefined;
 }
 
@@ -23,25 +24,46 @@ export function ProjectCard({
   indexNumber,
   aspect = '16/10',
   priority = false,
+  featured = false,
   className,
 }: ProjectCardProps) {
   const indexLabel = String(indexNumber).padStart(2, '0');
 
   return (
-    <article className={cn('group relative flex flex-col gap-4', className)}>
+    <article
+      className={cn(
+        'group relative flex h-full flex-col justify-between gap-4 rounded-2xl border border-hairline bg-surface-elevated/70 p-4 editorial-paper-interactive',
+        className,
+      )}
+    >
       <Link
         href={`/work/${project.slug}`}
         data-cursor-label="VIEW CASE"
         className="block space-y-4 focus:outline-none"
       >
-        <ArtworkFrame
-          image={project.coverImage}
-          hoverImage={project.hoverImage}
-          aspect={aspect}
-          priority={priority}
-          placeholderLabel={project.title}
-          sizes="(min-width: 1024px) 55vw, 100vw"
-        />
+        <div className="relative">
+          <ArtworkFrame
+            image={project.coverImage}
+            hoverImage={project.hoverImage}
+            aspect={aspect}
+            priority={priority}
+            placeholderLabel={project.title}
+            sizes="(min-width: 1024px) 55vw, 100vw"
+          />
+          {featured ? (
+            <span
+              className="pointer-events-none absolute top-3 left-3 rounded-full bg-surface/95 border border-accent/45 px-3 py-1 studio-type-mono text-[10px] font-semibold uppercase tracking-wider text-accent shadow-sm"
+            >
+              ★ Selected 2026
+            </span>
+          ) : null}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-3 right-3 rounded-full bg-surface/95 border border-hairline px-3 py-1 studio-type-mono text-[10px] uppercase tracking-wider text-accent opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200 shadow-sm"
+          >
+            View Case Study ↗
+          </span>
+        </div>
 
         <div className="flex items-start justify-between gap-4 pt-1">
           <div className="space-y-2 min-w-0">

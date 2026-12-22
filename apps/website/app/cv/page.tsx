@@ -17,6 +17,9 @@ export default async function CvPage() {
       skills={data.skills}
       experience={data.experience}
       education={data.education}
+      artworksCount={data.artworksCount}
+      photosCount={data.photosCount}
+      collectionsCount={data.collectionsCount}
     />
   );
 }
