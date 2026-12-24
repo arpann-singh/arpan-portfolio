@@ -816,6 +816,62 @@ export default function WebsiteSettingsEditorScreen(): React.JSX.Element {
           category="site"
         />
       </SurfaceCard>
+
+      {/* Arhym Download Links */}
+      <SurfaceCard style={{ gap: space[4] }}>
+        <View style={{ gap: space[1] }}>
+          <MonoLabel color={colors.accent}>ARHYM SHOWCASE</MonoLabel>
+          <SectionTitle>Arhym App Download Links</SectionTitle>
+          <BodyText muted small>
+            Edit the Google Drive or release links used by the Download for Android and Download
+            for Windows buttons on /arhym.
+          </BodyText>
+        </View>
+        <FormField
+          label="Android APK Drive / Download URL"
+          value={
+            draft.arhym?.androidUrl ??
+            'https://drive.google.com/file/d/1Gb95z5AOB7QqdwHlLiqiaZir34NkfrNV/view?usp=sharing'
+          }
+          editable={isOwner}
+          placeholder="https://drive.google.com/file/d/..."
+          onChangeText={(androidUrl) =>
+            updateField((d) => ({
+              ...d,
+              arhym: {
+                windowsUrl:
+                  d.arhym?.windowsUrl ??
+                  'https://drive.google.com/file/d/1RdR0o4uZvFK8C1k1el9AZkGrRKEBKwfj/view?usp=drive_link',
+                androidVersion: d.arhym?.androidVersion ?? 'v2.4 · Android 8.0+',
+                windowsVersion: d.arhym?.windowsVersion ?? 'v2.1 · Windows 10/11',
+                androidUrl,
+              },
+            }))
+          }
+        />
+        <FormField
+          label="Windows Setup (.exe) Drive / Download URL"
+          value={
+            draft.arhym?.windowsUrl ??
+            'https://drive.google.com/file/d/1RdR0o4uZvFK8C1k1el9AZkGrRKEBKwfj/view?usp=drive_link'
+          }
+          editable={isOwner}
+          placeholder="https://drive.google.com/file/d/..."
+          onChangeText={(windowsUrl) =>
+            updateField((d) => ({
+              ...d,
+              arhym: {
+                androidUrl:
+                  d.arhym?.androidUrl ??
+                  'https://drive.google.com/file/d/1Gb95z5AOB7QqdwHlLiqiaZir34NkfrNV/view?usp=sharing',
+                androidVersion: d.arhym?.androidVersion ?? 'v2.4 · Android 8.0+',
+                windowsVersion: d.arhym?.windowsVersion ?? 'v2.1 · Windows 10/11',
+                windowsUrl,
+              },
+            }))
+          }
+        />
+      </SurfaceCard>
     </ScreenScaffold>
   );
 }

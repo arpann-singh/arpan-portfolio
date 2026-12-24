@@ -112,7 +112,14 @@ function decodeEntities(str: string): string {
   return txt.value;
 }
 
-export function ArhymView() {
+export interface ArhymViewProps {
+  androidUrl?: string | undefined;
+  windowsUrl?: string | undefined;
+}
+
+export function ArhymView({ androidUrl, windowsUrl }: ArhymViewProps = {}) {
+  const resolvedAndroidUrl = androidUrl?.trim() || ANDROID_APK_URL;
+  const resolvedWindowsUrl = windowsUrl?.trim() || WINDOWS_EXE_URL;
   const progressRef = useRef<HTMLDivElement | null>(null);
   const introRef = useRef<HTMLDivElement | null>(null);
   const ambientCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -704,7 +711,7 @@ export function ArhymView() {
           <p className="intro-tagline">Your Sound, Your Rhythm</p>
           <div className="intro-downloads">
             <a
-              href={ANDROID_APK_URL}
+              href={resolvedAndroidUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="arhym-btn arhym-btn-primary"
@@ -712,7 +719,7 @@ export function ArhymView() {
               Download for Android
             </a>
             <a
-              href={WINDOWS_EXE_URL}
+              href={resolvedWindowsUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="arhym-btn arhym-btn-outline"
@@ -1327,7 +1334,7 @@ export function ArhymView() {
               Version 1.1.0 · <code>arm64-v8a</code> &amp; <code>universal</code> APK
             </p>
             <a
-              href={ANDROID_APK_URL}
+              href={resolvedAndroidUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="arhym-btn arhym-btn-primary"
@@ -1340,7 +1347,7 @@ export function ArhymView() {
             <h3>Arhym for Windows</h3>
             <p>Version 1.0.47 · Standalone 64-bit setup installer</p>
             <a
-              href={WINDOWS_EXE_URL}
+              href={resolvedWindowsUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="arhym-btn arhym-btn-primary"

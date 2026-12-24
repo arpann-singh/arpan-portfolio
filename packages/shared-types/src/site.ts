@@ -135,6 +135,13 @@ export interface SeoDefaults {
   xHandle: string | null;
 }
 
+export interface ArhymDownloadSettings {
+  androidUrl: string;
+  windowsUrl: string;
+  androidVersion?: string | null | undefined;
+  windowsVersion?: string | null | undefined;
+}
+
 /** `website_settings/global` */
 export interface WebsiteSettingsContent {
   hero: HeroSettings;
@@ -146,6 +153,7 @@ export interface WebsiteSettingsContent {
   contact: ContactSettings;
   seo: SeoDefaults;
   animation: AnimationSettings;
+  arhym?: ArhymDownloadSettings | undefined;
   elementOverrides?: Record<string, string> | undefined;
   adminPinHash?: string | null | undefined;
   adminPinSalt?: string | null | undefined;

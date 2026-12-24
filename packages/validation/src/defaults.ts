@@ -95,6 +95,14 @@ export const DEFAULT_WEBSITE_SETTINGS_DRAFT: WebsiteSettingsContent = {
     ogImage: null,
     xHandle: null,
   },
+  arhym: {
+    androidUrl:
+      'https://drive.google.com/file/d/1Gb95z5AOB7QqdwHlLiqiaZir34NkfrNV/view?usp=sharing',
+    windowsUrl:
+      'https://drive.google.com/file/d/1RdR0o4uZvFK8C1k1el9AZkGrRKEBKwfj/view?usp=drive_link',
+    androidVersion: 'v2.4 · Android 8.0+',
+    windowsVersion: 'v2.1 · Windows 10/11',
+  },
   animation: {
     threeDHero: true,
     intensity: 'balanced',

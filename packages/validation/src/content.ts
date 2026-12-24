@@ -361,6 +361,14 @@ function buildWebsiteSettingsSchema(mode: 'draft' | 'publish'): z.ZodType<Websit
         parallax: z.boolean(),
         reducedMotionFallback: z.enum(REDUCED_MOTION_FALLBACKS),
       }),
+      arhym: z
+        .object({
+          androidUrl: cleanSingleLine(500),
+          windowsUrl: cleanSingleLine(500),
+          androidVersion: cleanSingleLine(60).nullable().optional(),
+          windowsVersion: cleanSingleLine(60).nullable().optional(),
+        })
+        .optional(),
       elementOverrides: z.record(z.string(), z.string()).optional(),
       adminPinHash: z.string().nullable().optional(),
       adminPinSalt: z.string().nullable().optional(),
