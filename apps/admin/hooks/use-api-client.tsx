@@ -8,6 +8,7 @@ import React, {
   useState,
 } from 'react';
 import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { buildAdminApiClient } from '@/services/api';
 import { createMockAdminApiClient } from '@/services/mock-api';
@@ -123,14 +124,25 @@ export function AdminRuntimeProvider({
   const { getIdToken, isDemoBypass } = useFirebaseAuth();
   const queryClient = useQueryClient();
 
+  const sameOriginBridgeUrl = useMemo(() => {
+    const win = (globalThis as { window?: { location?: { origin?: string } } }).window;
+    if (Platform.OS === 'web' && win?.location?.origin) {
+      return `${win.location.origin}/api/studio-bridge`;
+    }
+    return null;
+  }, []);
+
   const [customApiUrl, setCustomApiUrlState] = useState<string | null>(null);
   const initialPrimaryUrl = useMemo(() => {
+    if (sameOriginBridgeUrl) {
+      return sameOriginBridgeUrl;
+    }
     const raw = env.EXPO_PUBLIC_API_BASE_URL.replace(/\/+$/, '');
     if (raw.includes('localhost') || raw.includes('127.0.0.1')) {
       return DEFAULT_LAN_API_URL;
     }
     return raw;
-  }, [env.EXPO_PUBLIC_API_BASE_URL]);
+  }, [env.EXPO_PUBLIC_API_BASE_URL, sameOriginBridgeUrl]);
   const [activeApiUrl, setActiveApiUrl] = useState<string>(initialPrimaryUrl);
   const [connectionStatus, setConnectionStatus] = useState<BackendConnectionStatus>('checking');
   const [lastLatencyMs, setLastLatencyMs] = useState<number | null>(null);
@@ -149,11 +161,12 @@ export function AdminRuntimeProvider({
       }
     };
     addUnique(customApiUrl);
+    addUnique(sameOriginBridgeUrl);
     addUnique(DEFAULT_LAN_API_URL);
     addUnique('http://localhost:5001/portfolio-arpan/us-central1/api');
     addUnique(env.EXPO_PUBLIC_API_BASE_URL);
     return list;
-  }, [customApiUrl, env.EXPO_PUBLIC_API_BASE_URL]);
+  }, [customApiUrl, env.EXPO_PUBLIC_API_BASE_URL, sameOriginBridgeUrl]);
 
   const resolveToken = useCallback(async (): Promise<string | null> => {
     const token = await getIdToken();

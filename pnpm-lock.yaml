@@ -317,6 +317,9 @@ importers:
       '@studio/design-tokens':
         specifier: workspace:*
         version: link:../../packages/design-tokens
+      '@studio/functions':
+        specifier: workspace:*
+        version: link:../../backend/functions
       '@studio/shared-config':
         specifier: workspace:*
         version: link:../../packages/shared-config
@@ -329,6 +332,9 @@ importers:
       docx:
         specifier: ^9.18.0
         version: 9.18.0
+      firebase-admin:
+        specifier: ^14.5.0
+        version: 14.5.0(supports-color@8.1.1)
       gsap:
         specifier: ^3.15.0
         version: 3.15.0
@@ -7471,7 +7477,7 @@ snapshots:
   '@types/jsonwebtoken@9.0.10':
     dependencies:
       '@types/ms': 2.1.0
-      '@types/node': 24.19.2
+      '@types/node': 26.6.12
 
   '@types/ms@2.1.0': {}
 
