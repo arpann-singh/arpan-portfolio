@@ -9,13 +9,7 @@ const DEFAULT_STUDIO_PIN = '2026';
 function resolveAdminUrl(): string {
   const configured = process.env.NEXT_PUBLIC_ADMIN_URL?.trim();
   if (configured) return configured;
-  if (typeof window !== 'undefined') {
-    const host = window.location.hostname;
-    if (host === 'localhost' || host === '127.0.0.1') {
-      return `http://${host}:8081`;
-    }
-  }
-  return 'http://localhost:8081';
+  return '/studio-admin';
 }
 
 export function StealthAdminPortal() {
@@ -154,8 +148,6 @@ export function StealthAdminPortal() {
             </p>
             <a
               href={adminUrl}
-              target="_blank"
-              rel="noopener noreferrer"
               onClick={() => setOpen(false)}
               className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-accent px-4 py-3 text-sm font-semibold text-white hover:opacity-95 transition-opacity"
             >

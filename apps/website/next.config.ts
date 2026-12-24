@@ -155,6 +155,26 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  async rewrites() {
+    return {
+      beforeFiles: [
+        {
+          source: '/studio-admin',
+          destination: '/studio-admin/index.html',
+        },
+        {
+          source: '/studio-admin/',
+          destination: '/studio-admin/index.html',
+        },
+      ],
+      fallback: [
+        {
+          source: '/studio-admin/:path*',
+          destination: '/studio-admin/index.html',
+        },
+      ],
+    };
+  },
 };
 
 export default nextConfig;
